@@ -8,7 +8,7 @@ import streamlit as st
 
 from . import stats
 from .store import Store, StoreError
-from .ui_list import filter_trades
+from .ui_list import filter_trades, period_filter
 
 ALL = "ทั้งหมด"
 NOTE_COL = "แนวทางปรับปรุงสัปดาห์หน้า"
@@ -42,12 +42,11 @@ def page(store: Store) -> None:
         return
 
     rule_sets = sorted({t.rule_set for t in trades if t.rule_set})
-    dates = [t.trade_time.date() for t in trades if t.trade_time]
     c1, c2 = st.columns(2)
     default_rs = rule_sets.index(max(rule_sets)) + 1 if rule_sets else 0
     rs = c1.selectbox("ชุดกฎ", [ALL, *rule_sets], index=default_rs, key="s_rule_set")
-    rng = c2.date_input("ช่วงวันที่", value=(min(dates), max(dates)) if dates else (), key="s_range")
-    start, end = (rng[0], rng[1]) if isinstance(rng, (tuple, list)) and len(rng) == 2 else (None, None)
+    with c2:
+        start, end = period_filter("s")
     shown = filter_trades(trades, start=start, end=end, rule_set=None if rs == ALL else rs)
 
     n = stats.progress(shown, None)

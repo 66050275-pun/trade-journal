@@ -83,3 +83,31 @@ def test_weekly_note_edit_saves():
     assert save_note_changes(store, before, after) == 1
     assert store.weekly_notes() == {"2026-W50": "รอ Volume ยืนยัน"}
     assert save_note_changes(store, after, after) == 0
+
+
+def test_period_range():
+    from journal.ui_list import period_range
+
+    today = date(2026, 12, 12)  # Saturday
+    assert period_range("ทั้งหมด", today) == (None, None)
+    assert period_range("สัปดาห์นี้", today) == (date(2026, 12, 7), None)
+    assert period_range("เดือนนี้", today) == (date(2026, 12, 1), None)
+    assert period_range("30 วันล่าสุด", today) == (date(2026, 11, 13), None)
+    assert period_range("90 วันล่าสุด", today) == (date(2026, 9, 14), None)
+
+
+def test_summary_includes_trade_added_after_first_render():
+    store = MemoryStore(sample_trades())
+    at = _app("journal.ui_summary", "summary_add", store).run()
+    before = [m.value for m in at.markdown if "/ 30" in m.value][0]
+    store.add(mk(31, 1.0, rule_set="v1"))
+    at.run()
+    after = [m.value for m in at.markdown if "/ 30" in m.value][0]
+    assert before != after
+
+
+def test_list_custom_period_renders():
+    at = _app("journal.ui_list", "list_custom", MemoryStore(sample_trades())).run()
+    at.selectbox(key="l_period").set_value("กำหนดเอง").run()
+    assert not at.exception
+    assert len(at.date_input) == 1

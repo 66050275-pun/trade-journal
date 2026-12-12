@@ -4,18 +4,42 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 import streamlit as st
 
 from . import nav
 from .calc import label
-from .models import RESULTS, SESSIONS, TRADE_COLUMNS, Trade
+from .models import RESULTS, SESSIONS, TRADE_COLUMNS, TZ, Trade
 from .store import Store, StoreError
 
 TABLE_COLUMNS = ["วันที่", "Session", "ทิศทาง", "R:R แผน", "R", "ผล", "ป้าย", "ตามแผน"]
 ALL = "ทั้งหมด"
+PERIODS = (ALL, "สัปดาห์นี้", "เดือนนี้", "30 วันล่าสุด", "90 วันล่าสุด", "กำหนดเอง")
+
+
+def period_range(choice: str, today: date) -> tuple[date | None, date | None]:
+    """Open-ended (start, None) ranges, so trades added later are never cut off."""
+    if choice == "สัปดาห์นี้":
+        return today - timedelta(days=today.weekday()), None
+    if choice == "เดือนนี้":
+        return today.replace(day=1), None
+    if choice == "30 วันล่าสุด":
+        return today - timedelta(days=29), None
+    if choice == "90 วันล่าสุด":
+        return today - timedelta(days=89), None
+    return None, None
+
+
+def period_filter(key: str, container=st) -> tuple[date | None, date | None]:
+    choice = container.selectbox("ช่วงเวลา", PERIODS, key=f"{key}_period")
+    if choice != "กำหนดเอง":
+        return period_range(choice, datetime.now(TZ).date())
+    rng = container.date_input("ช่วงวันที่", value=(), key=f"{key}_range")
+    if isinstance(rng, (tuple, list)) and len(rng) == 2:
+        return rng[0], rng[1]
+    return None, None
 
 
 def _newest_first(trades: list[Trade]) -> list[Trade]:
@@ -130,9 +154,8 @@ def page(store: Store) -> None:
         st.info("ยังไม่มีไม้ที่จดไว้ — เริ่มที่หน้า 'จดไม้ใหม่'")
         return
 
-    dates = [t.trade_time.date() for t in trades if t.trade_time]
     with st.expander("ตัวกรอง", expanded=False):
-        rng = st.date_input("ช่วงวันที่", value=(min(dates), max(dates)) if dates else (), key="l_range")
+        start, end = period_filter("l")
         c1, c2, c3 = st.columns(3)
         rule_sets = sorted({t.rule_set for t in trades if t.rule_set})
         rs = c1.selectbox("ชุดกฎ", [ALL, *rule_sets], key="l_rule_set")
@@ -143,7 +166,6 @@ def page(store: Store) -> None:
     only_off = c2.toggle("เฉพาะผิดแผน", key="l_only_off")
     only_loss = c3.toggle("เฉพาะไม้แพ้", key="l_only_loss")
 
-    start, end = (rng[0], rng[1]) if isinstance(rng, (tuple, list)) and len(rng) == 2 else (None, None)
     shown = filter_trades(trades, start=start, end=end,
                           rule_set=None if rs == ALL else rs, session=None if ses == ALL else ses,
                           result=None if res == ALL else res, only_open=only_open,
