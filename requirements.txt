@@ -1,0 +1,5 @@
+streamlit==1.67.0
+gspread>=6.2,<7
+google-auth>=2.30
+pandas>=2.2
+altair>=5.4

@@ -1,0 +1,1 @@
+"""Personal XAUUSD trade journal."""

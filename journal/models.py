@@ -1,0 +1,160 @@
+"""Trade record, option lists and sheet (de)serialisation."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Asia/Bangkok")
+TIME_FMT = "%Y-%m-%d %H:%M"
+
+SESSIONS = ("Asia", "London Open", "NY Open", "London/NY Overlap")
+DIRECTIONS = ("Buy", "Sell")
+HTF_BIAS = ("Bullish", "Bearish", "Range")
+POI_OPTIONS = ("BOS / CHoCH", "Order Block (OB)", "Fair Value Gap (FVG)", "Liquidity Sweep")
+ZONE_OPTIONS = ("ซื้อในโซน Discount", "ขายในโซน Premium")
+VWAP_OPTIONS = ("เหนือ VWAP (มอง Buy)", "ใต้ VWAP (มอง Sell)", "รีเทสต์ VWAP / SD Band")
+VOLUME_OPTIONS = ("Stopping Volume / Absorption", "Breakout Volume", "Low Volume Pullback")
+STATUSES = ("Open", "Closed")
+RESULTS = ("Win", "Loss", "BE")
+FOLLOWED = ("ครบ 100%", "ข้ามขั้นตอน")
+MISSED_RULES = (
+    "HTF Bias", "POI/โครงสร้าง", "Premium/Discount", "VWAP", "Volume ยืนยัน",
+    "Risk % ตามแผน", "SL/TP ตามแผน", "เลี่ยงข่าว", "เข้าก่อนสัญญาณ", "ถือเกินแผน",
+)
+EMOTIONS = ("นิ่ง/มั่นใจ", "ลังเล", "FOMO", "ขยับ SL หนี", "กลัว", "โลภ")
+
+TRADE_COLUMNS = (
+    "id", "created_at", "updated_at",
+    "trade_time", "symbol", "session", "news", "direction", "rule_set",
+    "htf_bias", "poi", "zone", "vwap", "volume",
+    "risk_pct", "entry", "sl", "sl_reason", "tp", "tp_reason", "planned_rr",
+    "status", "exit_price", "r_manual", "r_multiple", "result", "result_override",
+    "link_before", "link_after",
+    "followed_plan", "missed_rules", "missed_note", "emotions", "emotion_note", "takeaway",
+)
+WEEKLY_NOTE_COLUMNS = ("iso_week", "improvement", "updated_at")
+
+FLOAT_FIELDS = frozenset(
+    {"risk_pct", "entry", "sl", "tp", "planned_rr", "exit_price", "r_manual", "r_multiple"}
+)
+LIST_FIELDS = frozenset({"poi", "zone", "vwap", "volume", "missed_rules", "emotions"})
+
+
+def parse_float(s: str | None) -> float | None:
+    """Parse a sheet cell into a float; tolerate spaces and thousands commas."""
+    if s is None:
+        return None
+    text = str(s).strip().replace(",", "").replace(" ", "")
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def parse_time(s: str | None) -> datetime | None:
+    text = (s or "").strip()
+    if not text:
+        return None
+    for fmt in (TIME_FMT, "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def format_float(x: float | None) -> str:
+    if x is None:
+        return ""
+    return f"{x:g}" if abs(x) < 1e15 else str(x)
+
+
+def _split(s: str) -> list[str]:
+    return [p.strip() for p in (s or "").split(";") if p.strip()]
+
+
+@dataclass
+class Trade:
+    id: str = ""
+    created_at: str = ""
+    updated_at: str = ""
+    trade_time: datetime | None = None
+    symbol: str = "XAUUSD"
+    session: str = ""
+    news: str = ""
+    direction: str = ""
+    rule_set: str = ""
+    htf_bias: str = ""
+    poi: list[str] = field(default_factory=list)
+    zone: list[str] = field(default_factory=list)
+    vwap: list[str] = field(default_factory=list)
+    volume: list[str] = field(default_factory=list)
+    risk_pct: float | None = None
+    entry: float | None = None
+    sl: float | None = None
+    sl_reason: str = ""
+    tp: float | None = None
+    tp_reason: str = ""
+    planned_rr: float | None = None
+    status: str = "Open"
+    exit_price: float | None = None
+    r_manual: float | None = None
+    r_multiple: float | None = None
+    result: str = ""
+    result_override: str = ""
+    link_before: str = ""
+    link_after: str = ""
+    followed_plan: str = ""
+    missed_rules: list[str] = field(default_factory=list)
+    missed_note: str = ""
+    emotions: list[str] = field(default_factory=list)
+    emotion_note: str = ""
+    takeaway: str = ""
+
+    def to_row(self) -> list[str]:
+        out: list[str] = []
+        for name in TRADE_COLUMNS:
+            value = getattr(self, name)
+            if name == "trade_time":
+                out.append(value.strftime(TIME_FMT) if value else "")
+            elif name in FLOAT_FIELDS:
+                out.append(format_float(value))
+            elif name in LIST_FIELDS:
+                out.append(";".join(value))
+            else:
+                out.append(str(value or ""))
+        return out
+
+    @classmethod
+    def from_record(cls, rec: dict[str, str]) -> tuple["Trade", list[str]]:
+        """Build a Trade from a header->cell mapping. Never raises on bad cells."""
+        kwargs: dict = {}
+        warnings: list[str] = []
+        known = {f.name for f in fields(cls)}
+        for name in TRADE_COLUMNS:
+            if name not in rec or name not in known:
+                continue
+            raw = "" if rec[name] is None else str(rec[name])
+            if name == "trade_time":
+                value = parse_time(raw)
+                if value is None and raw.strip():
+                    warnings.append(f"อ่านค่า trade_time ไม่ได้: '{raw}'")
+                kwargs[name] = value
+            elif name in FLOAT_FIELDS:
+                value = parse_float(raw)
+                if value is None and raw.strip():
+                    warnings.append(f"อ่านค่า {name} ไม่ได้: '{raw}'")
+                kwargs[name] = value
+            elif name in LIST_FIELDS:
+                kwargs[name] = _split(raw)
+            else:
+                kwargs[name] = raw.strip()
+        if "symbol" in kwargs and not kwargs["symbol"]:
+            kwargs["symbol"] = "XAUUSD"
+        if "status" in kwargs and kwargs["status"] not in STATUSES:
+            kwargs["status"] = "Open"
+        return cls(**kwargs), warnings
