@@ -80,12 +80,12 @@ def page(store: Store) -> None:
                  alt.Tooltip("r:Q", title="R", format="+.2f"),
                  alt.Tooltip("cum_r:Q", title="R สะสม", format="+.2f")])
     zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeDash=[4, 4]).encode(y="y:Q")
-    st.altair_chart(zero + line, use_container_width=True)
+    st.altair_chart(zero + line, width="stretch")
 
     st.subheader("สรุปรายสัปดาห์")
     weekly = stats.weekly_table(shown, notes)
     disabled = [col for col in weekly.columns if col != NOTE_COL]
-    edited = st.data_editor(weekly, hide_index=True, use_container_width=True, disabled=disabled,
+    edited = st.data_editor(weekly, hide_index=True, width="stretch", disabled=disabled, placeholder="–",
                             key="s_weekly")
     if edited is not None and not weekly.empty:
         try:
@@ -97,6 +97,6 @@ def page(store: Store) -> None:
 
     st.subheader("ไม้แบบไหนได้ผลดี")
     edge = stats.edge_breakdown(shown).sort_values(["กลุ่ม", "Avg R"], ascending=[True, False])
-    st.dataframe(edge, hide_index=True, use_container_width=True,
+    st.dataframe(edge, hide_index=True, width="stretch", placeholder="–",
                  column_config={"Avg R": st.column_config.NumberColumn(format="%+.2f")})
     st.caption("'ข้อมูลน้อย' = น้อยกว่า 5 ไม้ ยังสรุปไม่ได้")

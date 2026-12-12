@@ -244,9 +244,9 @@ def page(store: Store) -> None:
 
     if editing:
         c1, c2 = st.columns(2)
-        if c1.button("บันทึกการแก้ไข", key="f_save", type="primary", use_container_width=True):
+        if c1.button("บันทึกการแก้ไข", key="f_save", type="primary", width="stretch"):
             _save(store, editing)
-        if c2.button("ยกเลิก", key="f_cancel", use_container_width=True):
+        if c2.button("ยกเลิก", key="f_cancel", width="stretch"):
             _done("ยกเลิกการแก้ไขแล้ว")
         st.divider()
         st.checkbox("ยืนยันการลบไม้นี้", key="f_confirm_delete")
@@ -257,5 +257,5 @@ def page(store: Store) -> None:
                 st.error(str(exc) or "ลบไม่สำเร็จ")
             else:
                 _done("ลบแล้ว 🗑️")
-    elif st.button("บันทึก", key="f_save", type="primary", use_container_width=True):
+    elif st.button("บันทึก", key="f_save", type="primary", width="stretch"):
         _save(store, None)

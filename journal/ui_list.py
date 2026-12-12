@@ -113,7 +113,7 @@ def _details(t: Trade) -> None:
 
 def show_trades(trades: list[Trade], key: str) -> None:
     df = trade_table(trades)
-    event = st.dataframe(df, hide_index=True, use_container_width=True, on_select="rerun",
+    event = st.dataframe(df, hide_index=True, width="stretch", placeholder="–", on_select="rerun",
                          selection_mode="single-row", key=key,
                          column_config={"R": st.column_config.NumberColumn(format="%+.2f"),
                                         "R:R แผน": st.column_config.NumberColumn(format="%.2f")})
