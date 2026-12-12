@@ -82,6 +82,8 @@ def validate(t: Trade) -> tuple[list[str], list[str]]:
         warnings.append("ไม้ Buy แต่ติ๊กโซน Premium (ขาย) — ตรวจอีกครั้ง")
     if t.direction == "Sell" and t.zone == ["ซื้อในโซน Discount"]:
         warnings.append("ไม้ Sell แต่ติ๊กโซน Discount (ซื้อ) — ตรวจอีกครั้ง")
+    if not t.rule_set.strip():
+        warnings.append("ยังไม่ได้ระบุชุดกฎ — ไม้นี้จะไม่ถูกนับใน 30 ไม้ของชุดกฎใด")
     if t.followed_plan == "ข้ามขั้นตอน" and not t.missed_rules and not t.missed_note.strip():
         warnings.append("ข้ามขั้นตอน แต่ยังไม่ได้ระบุข้อที่พลาด")
     return errors, warnings

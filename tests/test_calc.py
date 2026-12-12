@@ -6,7 +6,7 @@ from journal.models import Trade
 
 def buy(**kw) -> Trade:
     base = dict(trade_time=datetime(2026, 12, 12, 14, 0), direction="Buy", entry=2350.0,
-                sl=2345.0, tp=2365.0, status="Open")
+                sl=2345.0, tp=2365.0, status="Open", rule_set="v1")
     base.update(kw)
     return Trade(**base)
 

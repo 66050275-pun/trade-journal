@@ -46,6 +46,9 @@ def _state_from_trade(t: Trade) -> dict:
     }
 
 
+WIDGET_KEYS = tuple(_state_from_trade(Trade(trade_time=datetime(2000, 1, 1))).keys())
+
+
 def trade_from_state(s) -> Trade:
     d: date = s.get("f_date")
     tm: time = s.get("f_time")
@@ -80,16 +83,32 @@ def trade_from_state(s) -> Trade:
 def _clear_form_state() -> None:
     for k in [k for k in st.session_state if str(k).startswith("f_")]:
         del st.session_state[k]
+    st.session_state.pop("form_draft", None)
+    st.session_state.pop("form_editing", None)
+
+
+def _keep_flash(fn) -> None:
+    flash = st.session_state.get("f_flash")
+    fn()
+    if flash:
+        st.session_state["f_flash"] = flash
+
+
+def _save_draft() -> None:
+    """Copy widget values to a plain (non-widget) key.
+
+    Streamlit drops the state of widgets that are not drawn in a run, which happens on
+    every page switch; the draft lets the form come back exactly as it was left.
+    """
+    s = st.session_state
+    s["form_draft"] = {k: s[k] for k in WIDGET_KEYS if k in s}
 
 
 def _load(store: Store) -> Trade | None:
     """Fill the f_ widget state once per new form / edited trade. Returns the edited trade."""
     s = st.session_state
     if s.pop("f_reset", False):
-        flash = s.get("f_flash")
-        _clear_form_state()
-        if flash:
-            s["f_flash"] = flash
+        _keep_flash(_clear_form_state)
     edit_id = s.get("edit_id")
     editing = None
     if edit_id:
@@ -100,17 +119,21 @@ def _load(store: Store) -> Trade | None:
             s.pop("edit_id", None)
         except StoreError as exc:
             st.error(str(exc))
-            s.pop("edit_id", None)
+            if s.get("f_loaded") == edit_id and "form_editing" in s:
+                editing = s["form_editing"]  # keep the edit open with what was typed
+            else:
+                s.pop("edit_id", None)
     marker = editing.id if editing else "new"
     if s.get("f_loaded") == marker:
+        for k, v in s.get("form_draft", {}).items():
+            if k not in s:
+                s[k] = v
         return editing
-    flash = s.get("f_flash")
-    _clear_form_state()
-    if flash:
-        s["f_flash"] = flash
+    _keep_flash(_clear_form_state)
     if editing:
         s.update(_state_from_trade(editing))
         s["f_expected_updated_at"] = editing.updated_at
+        s["form_editing"] = editing
     else:
         try:
             d = defaults_from_last(store.list_trades())
@@ -118,6 +141,7 @@ def _load(store: Store) -> Trade | None:
             d = defaults_from_last([])
         s.update(_state_from_trade(Trade(rule_set=d["rule_set"], risk_pct=d["risk_pct"])))
     s["f_loaded"] = marker
+    _save_draft()
     return editing
 
 
@@ -235,6 +259,7 @@ def page(store: Store) -> None:
         st.text_area("บทเรียนสำคัญ (Key Takeaway)", key="f_takeaway", height=80)
 
     _metrics(trade_from_state(s))
+    _save_draft()
 
     if s.get("f_conflict"):
         if st.button("โหลดใหม่", key="f_reload"):

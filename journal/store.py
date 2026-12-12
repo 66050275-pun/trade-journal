@@ -99,8 +99,11 @@ def _is_backend_error(exc: Exception) -> bool:
     import gspread
     import requests
 
+    import google.auth.exceptions
+
     return isinstance(exc, (gspread.exceptions.GSpreadException,
-                            requests.exceptions.RequestException, OSError))
+                            requests.exceptions.RequestException, OSError,
+                            google.auth.exceptions.GoogleAuthError))
 
 
 class SheetStore:
@@ -182,7 +185,10 @@ class SheetStore:
             if not t.id:
                 stamp = self._now()
                 t = replace(t, id=_new_id(), updated_at=stamp, created_at=t.created_at or stamp)
-                cells = self._row_values(header, t, cells)
+                # Touch only the bookkeeping cells: unparsed hand-typed cells must survive.
+                cells = list(cells)
+                for name in ("id", "created_at", "updated_at"):
+                    cells[header.index(name)] = getattr(t, name)
                 self._write_row(ws, i, cells)
             rows.append((i, cells, t))
         return rows, header, warnings

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 from datetime import date, datetime, timedelta
 
@@ -111,16 +112,28 @@ def _details(t: Trade) -> None:
     st.markdown("  \n".join(lines))
 
 
+def table_key(key: str, ids) -> str:
+    """Widget key tied to the rows shown, so a selection never outlives its rows."""
+    digest = hashlib.md5("\x1f".join(map(str, ids)).encode()).hexdigest()[:12]
+    return f"{key}_{digest}"
+
+
+def selected_id(ids, rows: list[int]) -> str | None:
+    if not rows or not 0 <= rows[0] < len(ids):
+        return None
+    return ids[rows[0]]
+
+
 def show_trades(trades: list[Trade], key: str) -> None:
     df = trade_table(trades)
     event = st.dataframe(df, hide_index=True, width="stretch", placeholder="–", on_select="rerun",
-                         selection_mode="single-row", key=key,
+                         selection_mode="single-row", key=table_key(key, df.index),
                          column_config={"R": st.column_config.NumberColumn(format="%+.2f"),
                                         "R:R แผน": st.column_config.NumberColumn(format="%.2f")})
     rows = getattr(getattr(event, "selection", None), "rows", []) if event else []
-    if rows:
-        trade_id = df.index[rows[0]]
-        t = next(x for x in trades if x.id == trade_id)
+    trade_id = selected_id(df.index, list(rows))
+    t = next((x for x in trades if x.id == trade_id), None) if trade_id else None
+    if t is not None:
         with st.container(border=True):
             _details(t)
             if st.button("แก้ไขไม้นี้", key=f"{key}_edit"):

@@ -2,17 +2,30 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 from . import stats
 from .store import Store, StoreError
+from .ui_form import defaults_from_last
 from .ui_list import filter_trades, period_filter
 
 ALL = "ทั้งหมด"
 NOTE_COL = "แนวทางปรับปรุงสัปดาห์หน้า"
 SAMPLE = 30
+
+
+def weekly_editor_key(weekly: pd.DataFrame) -> str:
+    """Editor identity = the weeks shown and their saved notes.
+
+    A keyed data_editor stores edits by row position; tying the key to the content means
+    an edit can never be replayed onto a different week or over a newer note.
+    """
+    content = "\x1f".join(f"{w}\x1e{n}" for w, n in zip(weekly["สัปดาห์"], weekly[NOTE_COL].fillna("")))
+    return "s_weekly_" + hashlib.md5(content.encode()).hexdigest()[:12]
 
 
 def save_note_changes(store: Store, before: pd.DataFrame, after: pd.DataFrame) -> int:
@@ -43,7 +56,8 @@ def page(store: Store) -> None:
 
     rule_sets = sorted({t.rule_set for t in trades if t.rule_set})
     c1, c2 = st.columns(2)
-    default_rs = rule_sets.index(max(rule_sets)) + 1 if rule_sets else 0
+    latest = defaults_from_last(trades)["rule_set"] if trades else None
+    default_rs = rule_sets.index(latest) + 1 if latest in rule_sets else 0
     rs = c1.selectbox("ชุดกฎ", [ALL, *rule_sets], index=default_rs, key="s_rule_set")
     with c2:
         start, end = period_filter("s")
@@ -86,7 +100,7 @@ def page(store: Store) -> None:
     weekly = stats.weekly_table(shown, notes)
     disabled = [col for col in weekly.columns if col != NOTE_COL]
     edited = st.data_editor(weekly, hide_index=True, width="stretch", disabled=disabled, placeholder="–",
-                            key="s_weekly")
+                            key=weekly_editor_key(weekly))
     if edited is not None and not weekly.empty:
         try:
             if save_note_changes(store, weekly, edited):

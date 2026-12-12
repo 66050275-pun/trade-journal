@@ -71,3 +71,16 @@ def run_page(module_name: str, store_key: str):
     from tests.fakes import STORES
 
     importlib.import_module(module_name).page(STORES[store_key])
+
+
+def run_switch(store_key: str):
+    """Render the form or the list depending on session_state['which'] (simulates page switching)."""
+    import streamlit as st
+
+    from journal import ui_form, ui_list
+    from tests.fakes import STORES
+
+    if st.session_state.get("which") == "list":
+        ui_list.page(STORES[store_key])
+    else:
+        ui_form.page(STORES[store_key])

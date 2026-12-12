@@ -36,6 +36,11 @@ TRADE_COLUMNS = (
 )
 WEEKLY_NOTE_COLUMNS = ("iso_week", "improvement", "updated_at")
 
+STATUS_ALIASES = {"open": "Open", "เปิด": "Open", "ยังเปิดอยู่": "Open",
+                  "closed": "Closed", "close": "Closed", "ปิด": "Closed", "ปิดแล้ว": "Closed"}
+DIRECTION_ALIASES = {"buy": "Buy", "long": "Buy", "sell": "Sell", "short": "Sell"}
+RESULT_ALIASES = {"win": "Win", "loss": "Loss", "be": "BE", "breakeven": "BE"}
+
 FLOAT_FIELDS = frozenset(
     {"risk_pct", "entry", "sl", "tp", "planned_rr", "exit_price", "r_manual", "r_multiple"}
 )
@@ -59,7 +64,8 @@ def parse_time(s: str | None) -> datetime | None:
     text = (s or "").strip()
     if not text:
         return None
-    for fmt in (TIME_FMT, "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
+    for fmt in (TIME_FMT, "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d",
+                "%d/%m/%Y %H:%M", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y"):
         try:
             return datetime.strptime(text, fmt)
         except ValueError:
@@ -155,6 +161,14 @@ class Trade:
                 kwargs[name] = raw.strip()
         if "symbol" in kwargs and not kwargs["symbol"]:
             kwargs["symbol"] = "XAUUSD"
-        if "status" in kwargs and kwargs["status"] not in STATUSES:
-            kwargs["status"] = "Open"
+        for name, aliases, fallback in (("status", STATUS_ALIASES, "Open"),
+                                        ("direction", DIRECTION_ALIASES, ""),
+                                        ("result_override", RESULT_ALIASES, "")):
+            if name not in kwargs or not kwargs[name]:
+                continue
+            value = aliases.get(kwargs[name].strip().lower())
+            if value is None:
+                warnings.append(f"ไม่รู้จักค่า {name}: '{kwargs[name]}'")
+                value = fallback
+            kwargs[name] = value
         return cls(**kwargs), warnings
