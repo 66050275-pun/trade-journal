@@ -26,6 +26,7 @@ the same data on every other device.**
 - Automatic numbers: day of week, planned R:R, R-multiple from the exit price, the
   Win/Loss/BE result, the Good Loss / Bad Win label, and the weekly summary table.
 - Progress toward the 30-trade sample, counted per rule set.
+- A monthly calendar showing net R per day (added by owner request).
 - Review views for the weekend routine: losing trades, off-plan trades, and which
   sessions and checklist items go with better R.
 
@@ -100,7 +101,7 @@ Losing typed data: a Streamlit session resets on a full page reload. The form is
 split into sections, and a failed save keeps the values in session state. A
 reload mid-entry loses the draft; this is accepted for v1.
 
-Navigation: three pages in the sidebar (or the top on phones).
+Navigation: four pages in the sidebar (or the top on phones).
 
 ### 7.1 "จดไม้ใหม่ / แก้ไข" (new or edit a trade)
 
@@ -176,6 +177,27 @@ Premium/Discount, VWAP, Volume ยืนยัน, Risk % ตามแผน, SL
   marked "ข้อมูลน้อย" (low data).
 - Filters: rule set, date range.
 
+### 7.4 "ปฏิทิน" (monthly calendar, added by owner request)
+
+- A month grid, Monday to Sunday, with ◀ / ▶ buttons and a month picker.
+  It opens on the current month (Bangkok time).
+- Each day cell shows:
+  - the day number;
+  - the day's **net R** (closed trades, grouped by entry date). The cell is
+    green when net R > 0, red when < 0, and grey for BE;
+  - the number of trades;
+  - a small marker if the day has open trades.
+  - Days with no trades stay blank.
+- An 8th column shows **each week's net R and trade count**, matching the weekly
+  table.
+- Above the grid: the month's totals (trades, win rate, net R, best day, worst day).
+- Tapping or selecting a day lists that day's trades underneath (same rows as
+  "รายการไม้", with the edit button).
+- Filter: rule set ("ทั้งหมด" = all, by default).
+- Phone: the grid stays 7+1 columns, with small text (day number + R only, the
+  count goes under it). No horizontal scroll at 360 px width. The builder renders
+  it as an HTML/CSS grid, and the day list is chosen with a select box below the grid.
+
 ## 8. Rules the app applies
 
 - **Good Loss:** closed, Result = Loss, followed plan = 100%.
@@ -224,7 +246,7 @@ Multi-selects are stored as `;`-joined text so the sheet stays readable by a per
   stats, drawdown and edge breakdown. Fully unit-tested.
 - `journal/store.py` holds a `Store` protocol, `SheetStore` (gspread) and
   `MemoryStore` (tests / local demo without secrets via `--demo`).
-- `journal/ui_*.py` holds the three pages.
+- `journal/ui_*.py` holds the four pages.
 - Tests run with `pytest`. A GitHub Actions workflow runs the tests on every push.
 - `SETUP.md` (Thai) is a click-by-click guide:
   1. Create a Google Cloud project.
@@ -259,3 +281,4 @@ Multi-selects are stored as `;`-joined text so the sheet stays readable by a per
 - A manual Result override wins over the auto result. Ties for "most-missed rule"
   show both rules.
 - Hand edits in the sheet are tolerated: recompute on read, assign missing ids.
+- The calendar groups trades by entry date (no close time is recorded). BE days are grey.
