@@ -1,7 +1,103 @@
-"""Page: สรุปผล."""
+"""Page: summary (30-trade progress, weekly table, stats, equity, edge)."""
 
+from __future__ import annotations
+
+import altair as alt
+import pandas as pd
 import streamlit as st
 
+from . import stats
+from .store import Store, StoreError
+from .ui_list import filter_trades
 
-def page(store) -> None:
+ALL = "ทั้งหมด"
+NOTE_COL = "แนวทางปรับปรุงสัปดาห์หน้า"
+SAMPLE = 30
+
+
+def save_note_changes(store: Store, before: pd.DataFrame, after: pd.DataFrame) -> int:
+    old = dict(zip(before["สัปดาห์"], before[NOTE_COL].fillna("")))
+    saved = 0
+    for week, text in zip(after["สัปดาห์"], after[NOTE_COL].fillna("")):
+        if str(text) != str(old.get(week, "")):
+            store.set_weekly_note(week, str(text))
+            saved += 1
+    return saved
+
+
+def _fmt(x, suffix: str = "", signed: bool = False) -> str:
+    if x is None:
+        return "–"
+    return f"{x:+g}{suffix}" if signed else f"{x:g}{suffix}"
+
+
+def page(store: Store) -> None:
     st.title("สรุปผล")
+    try:
+        trades = store.list_trades()
+        notes = store.weekly_notes()
+    except StoreError as exc:
+        st.error(str(exc))
+        st.button("ลองใหม่", key="s_retry")
+        return
+
+    rule_sets = sorted({t.rule_set for t in trades if t.rule_set})
+    dates = [t.trade_time.date() for t in trades if t.trade_time]
+    c1, c2 = st.columns(2)
+    default_rs = rule_sets.index(max(rule_sets)) + 1 if rule_sets else 0
+    rs = c1.selectbox("ชุดกฎ", [ALL, *rule_sets], index=default_rs, key="s_rule_set")
+    rng = c2.date_input("ช่วงวันที่", value=(min(dates), max(dates)) if dates else (), key="s_range")
+    start, end = (rng[0], rng[1]) if isinstance(rng, (tuple, list)) and len(rng) == 2 else (None, None)
+    shown = filter_trades(trades, start=start, end=end, rule_set=None if rs == ALL else rs)
+
+    n = stats.progress(shown, None)
+    label = rs if rs != ALL else "ทุกชุดกฎ"
+    st.markdown(f"**ความคืบหน้า ({label}): {n} / {SAMPLE} ไม้ที่ปิดแล้ว**")
+    st.progress(min(n / SAMPLE, 1.0))
+    if n >= SAMPLE:
+        st.caption("ครบ 30 ไม้แล้ว — พอประเมิน Edge ของชุดกฎนี้ได้")
+
+    if n == 0:
+        st.info("ยังไม่มีไม้ที่ปิด — สถิติจะแสดงเมื่อมีไม้ที่ปิดแล้ว")
+        return
+
+    o = stats.overall(shown)
+    c = st.columns(4)
+    c[0].metric("ไม้ที่ปิด", o["n"])
+    c[1].metric("Win Rate", f"{o['win_rate']:g}%")
+    c[2].metric("Expectancy", _fmt(o["expectancy"], "R", signed=True))
+    c[3].metric("Net R", _fmt(o["net_r"], "R", signed=True))
+    c = st.columns(4)
+    c[0].metric("Max DD", _fmt(o["max_dd_r"], "R"))
+    c[1].metric("ทำตามแผน", _fmt(o["on_plan_pct"], "%"))
+    c[2].metric("Good Loss", o["good_loss"])
+    c[3].metric("Bad Win", o["bad_win"])
+
+    st.subheader("R สะสม")
+    eq = stats.equity_curve(shown)
+    line = alt.Chart(eq).mark_line(point=True, color="#d4a017").encode(
+        x=alt.X("n:Q", title="ไม้ที่"), y=alt.Y("cum_r:Q", title="R สะสม"),
+        tooltip=[alt.Tooltip("trade_time:T", title="วันที่", format="%Y-%m-%d %H:%M"),
+                 alt.Tooltip("r:Q", title="R", format="+.2f"),
+                 alt.Tooltip("cum_r:Q", title="R สะสม", format="+.2f")])
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeDash=[4, 4]).encode(y="y:Q")
+    st.altair_chart(zero + line, use_container_width=True)
+
+    st.subheader("สรุปรายสัปดาห์")
+    weekly = stats.weekly_table(shown, notes)
+    disabled = [col for col in weekly.columns if col != NOTE_COL]
+    edited = st.data_editor(weekly, hide_index=True, use_container_width=True, disabled=disabled,
+                            key="s_weekly")
+    if edited is not None and not weekly.empty:
+        try:
+            if save_note_changes(store, weekly, edited):
+                st.toast("บันทึกแนวทางปรับปรุงแล้ว")
+        except StoreError as exc:
+            st.error(str(exc))
+    st.caption("แก้ได้เฉพาะช่อง 'แนวทางปรับปรุงสัปดาห์หน้า'")
+
+    st.subheader("ไม้แบบไหนได้ผลดี")
+    edge = stats.edge_breakdown(shown).sort_values(["กลุ่ม", "Avg R"], ascending=[True, False])
+    st.dataframe(edge, hide_index=True, use_container_width=True,
+                 column_config={"Avg R": st.column_config.NumberColumn(format="%+.2f")})
+    st.caption("'ข้อมูลน้อย' = น้อยกว่า 5 ไม้ ยังสรุปไม่ได้")

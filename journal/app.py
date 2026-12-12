@@ -7,7 +7,7 @@ import os
 
 import streamlit as st
 
-from . import ui_calendar, ui_form, ui_list, ui_summary
+from . import nav, ui_calendar, ui_form, ui_list, ui_summary
 from .store import MemoryStore, Store, open_sheet_store
 
 SETUP_TEXT = """
@@ -92,9 +92,10 @@ def main() -> None:
     def calendar_page():
         ui_calendar.page(store)
 
-    st.navigation([
-        st.Page(form_page, title="จดไม้ใหม่", icon="✍️", url_path="new", default=True),
-        st.Page(list_page, title="รายการไม้", icon="📋", url_path="trades"),
-        st.Page(summary_page, title="สรุปผล", icon="📊", url_path="summary"),
-        st.Page(calendar_page, title="ปฏิทิน", icon="📅", url_path="calendar"),
-    ]).run()
+    nav.PAGES.update({
+        "form": st.Page(form_page, title="จดไม้ใหม่", icon="✍️", url_path="new", default=True),
+        "list": st.Page(list_page, title="รายการไม้", icon="📋", url_path="trades"),
+        "summary": st.Page(summary_page, title="สรุปผล", icon="📊", url_path="summary"),
+        "calendar": st.Page(calendar_page, title="ปฏิทิน", icon="📅", url_path="calendar"),
+    })
+    st.navigation(list(nav.PAGES.values())).run()
