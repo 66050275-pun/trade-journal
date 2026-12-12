@@ -59,3 +59,15 @@ class FakeSpreadsheet:
         ws = FakeWorksheet(title, rows, cols)
         self.sheets[title] = ws
         return ws
+
+
+# Stores shared with AppTest scripts (they run in-process and import this module).
+STORES: dict = {}
+
+
+def run_page(module_name: str, store_key: str):
+    import importlib
+
+    from tests.fakes import STORES
+
+    importlib.import_module(module_name).page(STORES[store_key])
