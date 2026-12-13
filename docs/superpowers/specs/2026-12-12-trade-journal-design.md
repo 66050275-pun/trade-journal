@@ -282,3 +282,61 @@ Multi-selects are stored as `;`-joined text so the sheet stays readable by a per
   show both rules.
 - Hand edits in the sheet are tolerated: recompute on read, assign missing ids.
 - The calendar groups trades by entry date (no close time is recorded). BE days are grey.
+
+---
+
+## Addendum 2026-12-13 — Pyramiding & SL/BE management
+
+**Why:** The owner added a section to the Google Doc called "การบริหารออเดอร์และการเติมไม้
+(Pyramiding & SL/BE Management)". It covers four things:
+- the decreasing-lot pyramid;
+- a scale-in log of legs and lots;
+- a breakeven trigger: move SL to BE once price has run ≥ 1,000 points;
+- net open risk after adding legs and moving to BE.
+
+The reflection section also gains "ประสิทธิภาพการเติมไม้และขยับ BE". The owner wants to see
+whether pyramiding and early BE help their edge. Approved design ("ใช้ดีไซน์ของผม"). This
+replaces the earlier non-goal "no lot sizes": lots are now recorded. Money P/L is still not.
+
+**Approaches considered:**
+- **(a) Log only.** Free text and checkboxes exactly as in the Doc, with R entered by hand.
+- **(b) Structured legs plus computed R, checks and net risk.** **Chosen by owner.**
+
+**Data:**
+- `lot`: the base leg's lot.
+- Up to 3 added legs (legs 2–4), each with `lot`, `entry`, an optional current `sl` and an
+  optional own `exit`.
+  - A leg with no exit uses the trade's exit price. *(My call: this supports both closing
+    all legs together and closing them separately.)*
+- `sl_now`: the base leg's current SL, e.g. moved to BE. Blank means the original SL.
+- `be_moved` (yes/blank) and `be_pts`: the actual distance in points when SL was moved.
+  1 point = 0.01 for XAUUSD.
+- `scale_review`: free text.
+- `net_risk_r`: computed.
+
+**Sheet columns:** appended at the end of `trades`: `lot`, `leg{2,3,4}_{lot,entry,sl,exit}`, `sl_now`,
+`be_moved`, `be_pts`, `net_risk_r`, `scale_review`. Existing rows read as "no scale-in".
+
+**Rules:**
+- **Position R** = Σ lotᵢ·dir·(exitᵢ − entryᵢ) ÷ (lot₁·|entry₁ − sl₁|). It falls back to the
+  single-leg formula when there are no legs. A manual R still wins. Legs need a base `lot`.
+- **Net open risk (R)** = Σ lotᵢ·dir·(entryᵢ − slᵢ) ÷ base risk.
+  - The base leg uses `sl_now`, or `sl` if `sl_now` is blank.
+  - A value below 0 means profit is locked in.
+  - It is blank when there are no legs and no `sl_now`, or when any leg lacks an SL.
+- **Decreasing lots:** each leg's lot must be smaller than the previous leg's. Otherwise
+  there is a warning. "Lot ลดหลั่น" is added to the missed-rule options.
+- **BE trigger:** if `be_moved` is set and `be_pts` < 1,000, the app warns "ขยับ BE ก่อนครบระยะ".
+  - The threshold comes from the optional secret `be_trigger_points` (default 1000).
+  - "ขยับ BE ตามกฎ" is added to the missed-rule options.
+- **Validation:** a leg with any value needs both lot and entry.
+
+**UI:**
+- The form gets a new expander "การบริหารออเดอร์ (เติมไม้ / BE)" after Execution & Risk. It holds:
+  - the base lot;
+  - a "เติมไม้" toggle that reveals rows for legs 2–4;
+  - SL now, the BE checkbox and BE points;
+  - a live pyramid status and a Net Open Risk metric.
+- Reflection gets "ประสิทธิภาพการเติมไม้และขยับ BE".
+- The trade details show the legs and BE.
+- The summary's edge table gets two groups: "เติมไม้" (เติม / ไม่เติม) and "ขยับ BE" (ขยับ / ไม่ขยับ).
