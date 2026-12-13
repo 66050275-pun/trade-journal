@@ -6,10 +6,10 @@ from datetime import date, datetime, time
 
 import streamlit as st
 
-from .calc import planned_rr, r_multiple, validate
-from .models import (DIRECTIONS, EMOTIONS, FOLLOWED, HTF_BIAS, MISSED_RULES, POI_OPTIONS,
-                     RESULTS, SESSIONS, STATUSES, TZ, VOLUME_OPTIONS, VWAP_OPTIONS,
-                     ZONE_OPTIONS, Trade)
+from .calc import net_open_risk, planned_rr, position_r, pyramid_ok, validate
+from .models import (BE_TRIGGER_POINTS, DIRECTIONS, EMOTIONS, FOLLOWED, HTF_BIAS, LEG_NUMBERS,
+                     LEG_PARTS, MISSED_RULES, POI_OPTIONS, RESULTS, SESSIONS, STATUSES, TZ,
+                     VOLUME_OPTIONS, VWAP_OPTIONS, ZONE_OPTIONS, Leg, Trade)
 from .store import ConflictError, NotFoundError, Store, StoreError
 
 AUTO = "อัตโนมัติ"
@@ -43,6 +43,10 @@ def _state_from_trade(t: Trade) -> dict:
         "f_followed": t.followed_plan or None, "f_missed": list(t.missed_rules),
         "f_missed_note": t.missed_note, "f_emotions": list(t.emotions),
         "f_emotion_note": t.emotion_note, "f_takeaway": t.takeaway,
+        "f_lot": t.lot, "f_scale_in": bool(t.legs), "f_sl_now": t.sl_now,
+        "f_be_moved": t.be_moved, "f_be_pts": t.be_pts, "f_scale_review": t.scale_review,
+        **{f"f_leg{n}_{p}": (getattr(t.legs[i], p) if i < len(t.legs) else None)
+           for i, n in enumerate(LEG_NUMBERS) for p in LEG_PARTS},
     }
 
 
@@ -77,7 +81,33 @@ def trade_from_state(s) -> Trade:
         emotions=list(s.get("f_emotions") or []),
         emotion_note=(s.get("f_emotion_note") or "").strip(),
         takeaway=(s.get("f_takeaway") or "").strip(),
+        lot=s.get("f_lot") or None,
+        legs=_legs_from_state(s),
+        sl_now=s.get("f_sl_now"),
+        be_moved=bool(s.get("f_be_moved")),
+        be_pts=s.get("f_be_pts") if s.get("f_be_moved") else None,
+        scale_review=(s.get("f_scale_review") or "").strip(),
     )
+
+
+def _legs_from_state(s) -> list[Leg]:
+    if not s.get("f_scale_in"):
+        return []
+    legs = []
+    for n in LEG_NUMBERS:
+        if n > LEG_NUMBERS[0] and not s.get(f"f_leg{n - 1}_lot"):
+            break  # hidden in the form (see page()), so never saved
+        parts = {p: s.get(f"f_leg{n}_{p}") for p in LEG_PARTS}
+        if any(v is not None for v in parts.values()):
+            legs.append(Leg(**parts))
+    return legs
+
+
+def _be_trigger() -> float:
+    try:
+        return float(st.secrets.get("be_trigger_points", BE_TRIGGER_POINTS))
+    except Exception:  # noqa: BLE001 - no secrets file / bad value
+        return float(BE_TRIGGER_POINTS)
 
 
 def _clear_form_state() -> None:
@@ -125,9 +155,10 @@ def _load(store: Store) -> Trade | None:
                 s.pop("edit_id", None)
     marker = editing.id if editing else "new"
     if s.get("f_loaded") == marker:
-        for k, v in s.get("form_draft", {}).items():
-            if k not in s:
-                s[k] = v
+        # "f_date" is drawn on every form run; if it is gone, another page ran last and
+        # Streamlit has dropped (or blanked) the form's widget state: restore the draft.
+        if "f_date" not in s:
+            s.update(s.get("form_draft", {}))
         return editing
     _keep_flash(_clear_form_state)
     if editing:
@@ -147,10 +178,13 @@ def _load(store: Store) -> Trade | None:
 
 def _metrics(t: Trade) -> None:
     rr = planned_rr(t.direction, t.entry, t.sl, t.tp)
-    r = t.r_manual if t.r_manual is not None else r_multiple(t.direction, t.entry, t.sl, t.exit_price)
-    c1, c2 = st.columns(2)
+    r = t.r_manual if t.r_manual is not None else position_r(t)
+    net = net_open_risk(t)
+    c1, c2, c3 = st.columns(3)
     c1.metric("R:R ตามแผน", f"1 : {rr:g}" if rr is not None else "–")
     c2.metric("R-Multiple", f"{r:+g}R" if r is not None and t.status == "Closed" else "–")
+    c3.metric("Net Open Risk", f"{net:+g}R" if net is not None else "–",
+              help="ความเสี่ยงที่เหลือถ้าโดน SL ทุกไม้ (ติดลบ = ล็อกกำไรแล้ว)")
 
 
 def _done(message: str) -> None:
@@ -164,7 +198,7 @@ def _done(message: str) -> None:
 def _save(store: Store, editing: Trade | None) -> None:
     s = st.session_state
     t = trade_from_state(s)
-    errors, warnings = validate(t)
+    errors, warnings = validate(t, be_trigger=_be_trigger())
     for link in (t.link_before, t.link_after):
         if link and not link.lower().startswith("http"):
             warnings.append(f"ลิงก์ควรขึ้นต้นด้วย http: {link}")
@@ -237,6 +271,34 @@ def page(store: Store) -> None:
         st.text_input("เหตุผล TP", key="f_tp_reason",
                       placeholder="เช่น Liquidity Pool ถัดไป / VWAP Band")
 
+    with st.expander("การบริหารออเดอร์ (เติมไม้ / BE)",
+                     expanded=bool(s.get("f_scale_in") or s.get("f_be_moved"))):
+        st.number_input("Lot ไม้ตั้งต้น (ไม้ที่ 1)", key="f_lot", min_value=0.0, step=0.01, format="%.2f")
+        st.toggle("เติมไม้ (Scale-in)", key="f_scale_in")
+        if s.get("f_scale_in"):
+            st.caption("ไม้ที่เติมควรใช้ Lot เล็กกว่าไม้ก่อนหน้า (Decreasing Lot Pyramid) · "
+                       "ราคาออกเว้นว่าง = ปิดพร้อมไม้ตั้งต้น")
+            for n in LEG_NUMBERS:
+                if n > LEG_NUMBERS[0] and not s.get(f"f_leg{n - 1}_lot"):
+                    break  # show the next leg only once the previous one has a lot
+                st.markdown(f"**ไม้ที่ {n}**")
+                c1, c2, c3, c4 = st.columns(4)
+                c1.number_input("Lot", key=f"f_leg{n}_lot", min_value=0.0, step=0.01, format="%.2f")
+                c2.number_input("ราคาเข้า", key=f"f_leg{n}_entry", **PRICE)
+                c3.number_input("SL ปัจจุบัน", key=f"f_leg{n}_sl", **PRICE)
+                c4.number_input("ราคาออก", key=f"f_leg{n}_exit", **PRICE)
+            ok = pyramid_ok(trade_from_state(s))
+            if ok is True:
+                st.success("Lot ลดหลั่นตามกฎ ✅")
+            elif ok is False:
+                st.warning("Lot ไม่ลดหลั่น — ไม้ที่เติมใหญ่กว่าหรือเท่ากับไม้ก่อนหน้า")
+        st.number_input("SL ปัจจุบันของไม้ตั้งต้น (เว้นว่าง = SL เดิม)", key="f_sl_now", **PRICE)
+        trigger = _be_trigger()
+        st.checkbox("ขยับ SL ไม้ตั้งต้นมาตั้ง BE แล้ว", key="f_be_moved")
+        st.number_input("ระยะที่กราฟวิ่งถูกทางตอนขยับ BE (จุด)", key="f_be_pts", min_value=0.0,
+                        step=50.0, format="%.0f", disabled=not s.get("f_be_moved"),
+                        help=f"1 จุด = 0.01 · กฎ: ขยับ BE เมื่อวิ่ง ≥ {trigger:,.0f} จุด")
+
     with st.expander("4. ผลลัพธ์", expanded=bool(editing)):
         st.radio("สถานะ", STATUSES, key="f_status", horizontal=True,
                  format_func=lambda x: "ยังเปิดอยู่" if x == "Open" else "ปิดแล้ว")
@@ -257,6 +319,8 @@ def page(store: Store) -> None:
         st.multiselect("อารมณ์ตอนเข้าและถือออเดอร์", EMOTIONS, key="f_emotions")
         st.text_input("โน้ตอารมณ์", key="f_emotion_note")
         st.text_area("บทเรียนสำคัญ (Key Takeaway)", key="f_takeaway", height=80)
+        st.text_area("ประสิทธิภาพการเติมไม้และขยับ BE", key="f_scale_review", height=68,
+                     placeholder="เช่น เติม Lot เล็กลงตามแผน ทนแรงย่อได้ / ขยับ BE เร็วเกินไป")
 
     _metrics(trade_from_state(s))
     _save_draft()

@@ -96,6 +96,17 @@ def _details(t: Trade) -> None:
         f"VWAP: {', '.join(t.vwap) or '–'} · Volume: {', '.join(t.volume) or '–'}",
         f"Entry {t.entry} · SL {t.sl} ({t.sl_reason or '–'}) · TP {t.tp} ({t.tp_reason or '–'}) · Risk {t.risk_pct}%",
     ]
+    if t.lot is not None or t.legs:
+        legs = " · ".join(f"ไม้ {n}: {l.lot:g} lot @ {l.entry:g}" for n, l in zip((2, 3, 4), t.legs)
+                          if l.lot is not None and l.entry is not None)
+        lines.append(f"Lot ไม้ตั้งต้น {t.lot if t.lot is not None else '–'}" + (f" · {legs}" if legs else " · ไม่เติมไม้"))
+    if t.be_moved or t.sl_now is not None or t.net_risk_r is not None:
+        be = f"ขยับ BE แล้ว ({t.be_pts:g} จุด)" if t.be_moved and t.be_pts is not None else (
+            "ขยับ BE แล้ว" if t.be_moved else "ยังไม่ขยับ BE")
+        net = f" · Net Open Risk {t.net_risk_r:+g}R" if t.net_risk_r is not None else ""
+        lines.append(be + net)
+    if t.scale_review:
+        lines.append(f"การเติมไม้/BE: {t.scale_review}")
     if t.status == "Closed":
         lines.append(f"ออก {t.exit_price if t.exit_price is not None else '–'} · "
                      f"R {t.r_multiple:+g} · {t.result} {label(t)}" if t.r_multiple is not None

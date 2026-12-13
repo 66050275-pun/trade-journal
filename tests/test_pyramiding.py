@@ -117,3 +117,71 @@ def test_edge_breakdown_scale_in_and_be_groups():
     assert ((df["กลุ่ม"] == "เติมไม้") & (df["ค่า"] == "ไม่เติม")).any()
     assert ((df["กลุ่ม"] == "ขยับ BE") & (df["ค่า"] == "ขยับ")).any()
     assert ((df["กลุ่ม"] == "ขยับ BE") & (df["ค่า"] == "ไม่ขยับ")).any()
+
+
+def _scaled_form(at):
+    at.radio(key="f_direction").set_value("Buy")
+    at.radio(key="f_session").set_value("London Open")
+    at.number_input(key="f_entry").set_value(2350.0)
+    at.number_input(key="f_sl").set_value(2345.0)
+    at.number_input(key="f_tp").set_value(2380.0)
+    at.number_input(key="f_lot").set_value(0.10).run()
+    at.toggle(key="f_scale_in").set_value(True).run()
+    at.number_input(key="f_leg2_lot").set_value(0.05)
+    at.number_input(key="f_leg2_entry").set_value(2355.0)
+    at.number_input(key="f_leg2_sl").set_value(2350.0).run()
+    assert len([w for w in at.number_input if w.key and w.key.startswith("f_leg4")]) == 0
+    at.number_input(key="f_leg3_lot").set_value(0.03)
+    at.number_input(key="f_leg3_entry").set_value(2360.0)
+    at.number_input(key="f_leg3_sl").set_value(2355.0)
+    at.number_input(key="f_sl_now").set_value(2350.0)
+    at.checkbox(key="f_be_moved").check().run()
+    at.number_input(key="f_be_pts").set_value(1200.0).run()
+    return at
+
+
+def test_form_saves_scaled_trade():
+    from streamlit.testing.v1 import AppTest
+
+    from journal.store import MemoryStore
+    from tests.fakes import STORES, run_page
+
+    store = MemoryStore()
+    STORES["scaled"] = store
+    at = AppTest.from_function(run_page, args=("journal.ui_form", "scaled"), default_timeout=20).run()
+    _scaled_form(at)
+    at.radio(key="f_status").set_value("Closed").run()
+    at.number_input(key="f_exit").set_value(2370.0).run()
+    at.button(key="f_save").click().run()
+    assert not at.exception
+    [t] = store.list_trades()
+    assert t.lot == 0.10 and len(t.legs) == 2 and t.legs[1].entry == 2360.0
+    assert t.r_multiple == 6.1 and t.net_risk_r == 0.8
+    assert t.be_moved and t.be_pts == 1200.0
+
+
+def test_form_keeps_leg_values_across_page_switch():
+    from streamlit.testing.v1 import AppTest
+
+    from journal.store import MemoryStore
+    from tests.fakes import STORES, run_switch
+
+    STORES["scaled_switch"] = MemoryStore()
+    at = AppTest.from_function(run_switch, args=("scaled_switch",), default_timeout=20).run()
+    _scaled_form(at)
+    at.session_state["which"] = "list"
+    at.run()
+    at.session_state["which"] = "form"
+    at.run()
+    assert at.number_input(key="f_leg3_entry").value == 2360.0
+    assert at.toggle(key="f_scale_in").value is True
+    assert at.checkbox(key="f_be_moved").value is True
+
+
+def test_hidden_legs_are_not_saved():
+    from journal.ui_form import trade_from_state
+
+    s = {"f_scale_in": True, "f_leg2_lot": None, "f_leg2_entry": 2355.0,
+         "f_leg3_lot": 0.03, "f_leg3_entry": 2360.0}
+    legs = trade_from_state(s).legs
+    assert len(legs) == 1 and legs[0].entry == 2355.0  # leg 3 is hidden while leg 2 has no lot

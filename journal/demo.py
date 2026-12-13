@@ -6,7 +6,7 @@ import random
 from datetime import datetime, timedelta
 
 from .calc import recompute
-from .models import (EMOTIONS, HTF_BIAS, MISSED_RULES, POI_OPTIONS, SESSIONS, TZ,
+from .models import (EMOTIONS, Leg, HTF_BIAS, MISSED_RULES, POI_OPTIONS, SESSIONS, TZ,
                      VOLUME_OPTIONS, Trade)
 
 
@@ -28,6 +28,17 @@ def sample_trades(n: int = 40, seed: int = 7) -> list[Trade]:
         outcome = rng.random()
         r_hit = rr if outcome < 0.45 else (-1.0 if outcome < 0.9 else 0.0)
         off_plan = rng.random() < 0.2
+        scaled = not is_open and rng.random() < 0.3
+        legs = []
+        if scaled:
+            step = risk * 0.6
+            stopped = r_hit < 0  # base stopped at BE, each added leg at its own SL
+            sl2, sl3 = round(entry, 1), round(entry + sign * step, 1)
+            legs = [Leg(0.05, round(entry + sign * step, 1), sl2, sl2 if stopped else None),
+                    Leg(0.03 if rng.random() < 0.8 else 0.06, round(entry + sign * 2 * step, 1),
+                        sl3, sl3 if stopped else None)]
+            if stopped:
+                r_hit = 0.0
         trades.append(recompute(Trade(
             id=f"demo{i:03d}", created_at="", updated_at=f"demo-{i}",
             trade_time=(today - timedelta(hours=2 - i + n)) if is_open else when,
@@ -41,5 +52,7 @@ def sample_trades(n: int = 40, seed: int = 7) -> list[Trade]:
             followed_plan="ข้ามขั้นตอน" if off_plan else "ครบ 100%",
             missed_rules=[rng.choice(MISSED_RULES)] if off_plan else [],
             emotions=[rng.choice(EMOTIONS)], takeaway="ตัวอย่าง",
+            lot=0.10, legs=legs, sl_now=round(entry, 1) if scaled else None,
+            be_moved=scaled, be_pts=float(rng.choice([800, 1000, 1200, 1500])) if scaled else None,
         )))
     return trades
