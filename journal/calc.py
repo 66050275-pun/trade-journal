@@ -72,6 +72,8 @@ def net_open_risk(t: Trade) -> float | None:
         return None
     total = t.lot * d * (t.entry - base_sl)
     for leg in t.legs:
+        if leg.exit is not None:
+            continue  # already closed: no open risk left on this leg
         if leg.lot is None or leg.entry is None or leg.sl is None:
             return None
         total += leg.lot * d * (leg.entry - leg.sl)
@@ -135,12 +137,14 @@ def validate(t: Trade, be_trigger: float = BE_TRIGGER_POINTS) -> tuple[list[str]
         errors.append("ไม้ที่ปิดแล้วต้องใส่ราคาออก หรือกำหนด R เอง")
 
     for n, leg in zip(LEG_NUMBERS, t.legs):
-        if leg.lot is None or leg.entry is None:
-            errors.append(f"ไม้ที่ {n}: ต้องใส่ทั้ง Lot และราคาเข้า")
+        if leg.lot is None or leg.lot <= 0 or leg.entry is None:
+            errors.append(f"ไม้ที่ {n}: ต้องใส่ทั้ง Lot (มากกว่า 0) และราคาเข้า")
     if t.legs and (t.lot is None or t.lot <= 0):
         errors.append("เติมไม้แล้วต้องใส่ Lot ของไม้ตั้งต้น (ไม้ที่ 1)")
     if pyramid_ok(t) is False:
         warnings.append("Lot ไม่ลดหลั่น — ไม้ที่เติมควรเล็กกว่าไม้ก่อนหน้า")
+    if t.be_moved and t.be_pts is None:
+        warnings.append("ขยับ BE แล้ว แต่ยังไม่ได้ใส่ระยะ (จุด) — ตรวจกฎ BE ไม่ได้")
     if t.be_moved and t.be_pts is not None and t.be_pts < be_trigger:
         warnings.append(f"ขยับ BE ก่อนครบระยะ ({t.be_pts:g} จาก {be_trigger:g} จุด)")
 

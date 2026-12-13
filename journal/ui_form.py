@@ -9,7 +9,7 @@ import streamlit as st
 from .calc import net_open_risk, planned_rr, position_r, pyramid_ok, validate
 from .models import (BE_TRIGGER_POINTS, DIRECTIONS, EMOTIONS, FOLLOWED, HTF_BIAS, LEG_NUMBERS,
                      LEG_PARTS, MISSED_RULES, POI_OPTIONS, RESULTS, SESSIONS, STATUSES, TZ,
-                     VOLUME_OPTIONS, VWAP_OPTIONS, ZONE_OPTIONS, Leg, Trade)
+                     POINT, VOLUME_OPTIONS, VWAP_OPTIONS, ZONE_OPTIONS, Leg, Trade, trim_legs)
 from .store import ConflictError, NotFoundError, Store, StoreError
 
 AUTO = "อัตโนมัติ"
@@ -93,14 +93,7 @@ def trade_from_state(s) -> Trade:
 def _legs_from_state(s) -> list[Leg]:
     if not s.get("f_scale_in"):
         return []
-    legs = []
-    for n in LEG_NUMBERS:
-        if n > LEG_NUMBERS[0] and not s.get(f"f_leg{n - 1}_lot"):
-            break  # hidden in the form (see page()), so never saved
-        parts = {p: s.get(f"f_leg{n}_{p}") for p in LEG_PARTS}
-        if any(v is not None for v in parts.values()):
-            legs.append(Leg(**parts))
-    return legs
+    return trim_legs([Leg(**{p: s.get(f"f_leg{n}_{p}") for p in LEG_PARTS}) for n in LEG_NUMBERS])
 
 
 def _be_trigger() -> float:
@@ -275,18 +268,20 @@ def page(store: Store) -> None:
                      expanded=bool(s.get("f_scale_in") or s.get("f_be_moved"))):
         st.number_input("Lot ไม้ตั้งต้น (ไม้ที่ 1)", key="f_lot", min_value=0.0, step=0.01, format="%.2f")
         st.toggle("เติมไม้ (Scale-in)", key="f_scale_in")
-        if s.get("f_scale_in"):
-            st.caption("ไม้ที่เติมควรใช้ Lot เล็กกว่าไม้ก่อนหน้า (Decreasing Lot Pyramid) · "
-                       "ราคาออกเว้นว่าง = ปิดพร้อมไม้ตั้งต้น")
-            for n in LEG_NUMBERS:
-                if n > LEG_NUMBERS[0] and not s.get(f"f_leg{n - 1}_lot"):
-                    break  # show the next leg only once the previous one has a lot
-                st.markdown(f"**ไม้ที่ {n}**")
-                c1, c2, c3, c4 = st.columns(4)
-                c1.number_input("Lot", key=f"f_leg{n}_lot", min_value=0.0, step=0.01, format="%.2f")
-                c2.number_input("ราคาเข้า", key=f"f_leg{n}_entry", **PRICE)
-                c3.number_input("SL ปัจจุบัน", key=f"f_leg{n}_sl", **PRICE)
-                c4.number_input("ราคาออก", key=f"f_leg{n}_exit", **PRICE)
+        # Leg rows are always drawn (disabled when off): Streamlit drops the state of widgets
+        # that are not drawn, so hiding them would silently erase what was typed.
+        scaling = bool(s.get("f_scale_in"))
+        st.caption("ไม้ที่เติมควรใช้ Lot เล็กกว่าไม้ก่อนหน้า (Decreasing Lot Pyramid) · "
+                   "ราคาออกเว้นว่าง = ปิดพร้อมไม้ตั้งต้น · เว้นว่างทั้งแถว = ไม่ได้เติมไม้นั้น")
+        for n in LEG_NUMBERS:
+            st.markdown(f"**ไม้ที่ {n}**")
+            c1, c2, c3, c4 = st.columns(4)
+            c1.number_input("Lot", key=f"f_leg{n}_lot", min_value=0.0, step=0.01, format="%.2f",
+                            disabled=not scaling)
+            c2.number_input("ราคาเข้า", key=f"f_leg{n}_entry", disabled=not scaling, **PRICE)
+            c3.number_input("SL ปัจจุบัน", key=f"f_leg{n}_sl", disabled=not scaling, **PRICE)
+            c4.number_input("ราคาออก", key=f"f_leg{n}_exit", disabled=not scaling, **PRICE)
+        if scaling:
             ok = pyramid_ok(trade_from_state(s))
             if ok is True:
                 st.success("Lot ลดหลั่นตามกฎ ✅")
@@ -297,7 +292,7 @@ def page(store: Store) -> None:
         st.checkbox("ขยับ SL ไม้ตั้งต้นมาตั้ง BE แล้ว", key="f_be_moved")
         st.number_input("ระยะที่กราฟวิ่งถูกทางตอนขยับ BE (จุด)", key="f_be_pts", min_value=0.0,
                         step=50.0, format="%.0f", disabled=not s.get("f_be_moved"),
-                        help=f"1 จุด = 0.01 · กฎ: ขยับ BE เมื่อวิ่ง ≥ {trigger:,.0f} จุด")
+                        help=f"1 จุด = {POINT:g} · กฎ: ขยับ BE เมื่อวิ่ง ≥ {trigger:,.0f} จุด")
 
     with st.expander("4. ผลลัพธ์", expanded=bool(editing)):
         st.radio("สถานะ", STATUSES, key="f_status", horizontal=True,

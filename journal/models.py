@@ -103,6 +103,14 @@ class Leg:
     exit: float | None = None
 
 
+def trim_legs(legs: list[Leg]) -> list[Leg]:
+    """Drop trailing empty legs; keep an empty leg inside a gap so leg numbers stay put."""
+    legs = list(legs)
+    while legs and legs[-1] == Leg():
+        legs.pop()
+    return legs
+
+
 @dataclass
 class Trade:
     id: str = ""
@@ -197,12 +205,8 @@ class Trade:
                 kwargs[name] = _split(raw)
             else:
                 kwargs[name] = raw.strip()
-        legs = []
-        for n in LEG_NUMBERS:
-            parts = {p: kwargs.pop(f"leg{n}_{p}", None) for p in LEG_PARTS}
-            if any(v is not None for v in parts.values()):
-                legs.append(Leg(**parts))
-        kwargs["legs"] = legs
+        kwargs["legs"] = trim_legs(
+            [Leg(**{p: kwargs.pop(f"leg{n}_{p}", None) for p in LEG_PARTS}) for n in LEG_NUMBERS])
         if "symbol" in kwargs and not kwargs["symbol"]:
             kwargs["symbol"] = "XAUUSD"
         for name, aliases, fallback in (("status", STATUS_ALIASES, "Open"),

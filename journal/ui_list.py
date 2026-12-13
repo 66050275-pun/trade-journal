@@ -12,7 +12,7 @@ import streamlit as st
 
 from . import nav
 from .calc import label
-from .models import RESULTS, SESSIONS, TRADE_COLUMNS, TZ, Trade
+from .models import LEG_NUMBERS, RESULTS, SESSIONS, TRADE_COLUMNS, TZ, Trade
 from .store import Store, StoreError
 
 TABLE_COLUMNS = ["วันที่", "Session", "ทิศทาง", "R:R แผน", "R", "ผล", "ป้าย", "ตามแผน"]
@@ -97,13 +97,16 @@ def _details(t: Trade) -> None:
         f"Entry {t.entry} · SL {t.sl} ({t.sl_reason or '–'}) · TP {t.tp} ({t.tp_reason or '–'}) · Risk {t.risk_pct}%",
     ]
     if t.lot is not None or t.legs:
-        legs = " · ".join(f"ไม้ {n}: {l.lot:g} lot @ {l.entry:g}" for n, l in zip((2, 3, 4), t.legs)
-                          if l.lot is not None and l.entry is not None)
+        legs = " · ".join(
+            f"ไม้ {n}: {l.lot:g} lot @ {l.entry:g}"
+            + (f" SL {l.sl:g}" if l.sl is not None else "") + (f" ออก {l.exit:g}" if l.exit is not None else "")
+            for n, l in zip(LEG_NUMBERS, t.legs) if l.lot is not None and l.entry is not None)
         lines.append(f"Lot ไม้ตั้งต้น {t.lot if t.lot is not None else '–'}" + (f" · {legs}" if legs else " · ไม่เติมไม้"))
     if t.be_moved or t.sl_now is not None or t.net_risk_r is not None:
         be = f"ขยับ BE แล้ว ({t.be_pts:g} จุด)" if t.be_moved and t.be_pts is not None else (
             "ขยับ BE แล้ว" if t.be_moved else "ยังไม่ขยับ BE")
-        net = f" · Net Open Risk {t.net_risk_r:+g}R" if t.net_risk_r is not None else ""
+        net = (f" · SL ปัจจุบัน {t.sl_now:g}" if t.sl_now is not None else "") + (
+            f" · Net Open Risk {t.net_risk_r:+g}R" if t.net_risk_r is not None else "")
         lines.append(be + net)
     if t.scale_review:
         lines.append(f"การเติมไม้/BE: {t.scale_review}")

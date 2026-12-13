@@ -130,7 +130,6 @@ def _scaled_form(at):
     at.number_input(key="f_leg2_lot").set_value(0.05)
     at.number_input(key="f_leg2_entry").set_value(2355.0)
     at.number_input(key="f_leg2_sl").set_value(2350.0).run()
-    assert len([w for w in at.number_input if w.key and w.key.startswith("f_leg4")]) == 0
     at.number_input(key="f_leg3_lot").set_value(0.03)
     at.number_input(key="f_leg3_entry").set_value(2360.0)
     at.number_input(key="f_leg3_sl").set_value(2355.0)
@@ -178,10 +177,53 @@ def test_form_keeps_leg_values_across_page_switch():
     assert at.checkbox(key="f_be_moved").value is True
 
 
-def test_hidden_legs_are_not_saved():
+def test_leg_values_survive_toggle_and_clearing_previous_lot():
+    from streamlit.testing.v1 import AppTest
+
+    from journal.store import MemoryStore
+    from tests.fakes import STORES, run_page
+
+    STORES["legs_keep"] = MemoryStore()
+    at = AppTest.from_function(run_page, args=("journal.ui_form", "legs_keep"), default_timeout=20).run()
+    _scaled_form(at)
+    at.number_input(key="f_leg2_lot").set_value(None).run()
+    assert at.number_input(key="f_leg3_entry").value == 2360.0
+    at.number_input(key="f_leg2_lot").set_value(0.05).run()
+    at.toggle(key="f_scale_in").set_value(False).run()
+    at.toggle(key="f_scale_in").set_value(True).run()
+    assert at.number_input(key="f_leg3_entry").value == 2360.0
+    assert at.number_input(key="f_leg2_lot").value == 0.05
+
+
+def test_scale_in_off_saves_no_legs_and_gap_keeps_position():
     from journal.ui_form import trade_from_state
 
-    s = {"f_scale_in": True, "f_leg2_lot": None, "f_leg2_entry": 2355.0,
-         "f_leg3_lot": 0.03, "f_leg3_entry": 2360.0}
+    s = {"f_scale_in": False, "f_leg2_lot": 0.05, "f_leg2_entry": 2355.0}
+    assert trade_from_state(s).legs == []
+    s = {"f_scale_in": True, "f_leg3_lot": 0.03, "f_leg3_entry": 2360.0}
     legs = trade_from_state(s).legs
-    assert len(legs) == 1 and legs[0].entry == 2355.0  # leg 3 is hidden while leg 2 has no lot
+    assert len(legs) == 2 and legs[0] == Leg() and legs[1].entry == 2360.0
+
+
+def test_gap_in_sheet_keeps_leg_positions():
+    rec = {"leg3_lot": "0.03", "leg3_entry": "2360"}
+    t, _ = Trade.from_record(rec)
+    assert len(t.legs) == 2 and t.legs[0] == Leg()
+    row = dict(zip(TRADE_COLUMNS, t.to_row()))
+    assert row["leg2_lot"] == "" and row["leg3_lot"] == "0.03"
+    assert any("ไม้ที่ 2" in e for e in validate(buy(legs=t.legs))[0])
+
+
+def test_zero_lot_leg_is_an_error():
+    errors, _ = validate(buy(legs=[Leg(0.0, 2355.0, None, None)]))
+    assert any("ไม้ที่ 2" in e for e in errors)
+
+
+def test_be_moved_without_points_warns():
+    _, w = validate(buy(be_moved=True, be_pts=None))
+    assert any("ระยะ" in x for x in w)
+
+
+def test_closed_leg_carries_no_open_risk():
+    t = buy(sl_now=2350.0, legs=[Leg(0.05, 2355.0, None, 2365.0), Leg(0.03, 2360.0, 2355.0, None)])
+    assert net_open_risk(t) == 0.3  # leg 2 closed (no SL needed); leg 3: 0.03*5/0.5
