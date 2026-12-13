@@ -129,6 +129,8 @@ def edge_breakdown(trades: list[Trade]) -> pd.DataFrame:
             keys.append(("HTF Bias", t.htf_bias))
         for name, values in (("POI", t.poi), ("VWAP", t.vwap), ("Volume", t.volume), ("Zone", t.zone)):
             keys.extend((name, v) for v in values)
+        keys.append(("เติมไม้", "เติม" if t.legs else "ไม่เติม"))
+        keys.append(("ขยับ BE", "ขยับ" if t.be_moved else "ไม่ขยับ"))
         if t.followed_plan:
             keys.append(("ทำตามแผน", "ครบ" if t.followed_plan == "ครบ 100%" else "ข้าม"))
         for k in keys:

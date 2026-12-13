@@ -106,3 +106,14 @@ def test_validate_pyramid_and_be_warnings():
 
 def test_missed_rules_include_new_options():
     assert "Lot ลดหลั่น" in MISSED_RULES and "ขยับ BE ตามกฎ" in MISSED_RULES
+
+
+def test_edge_breakdown_scale_in_and_be_groups():
+    from journal import stats
+
+    trades = [recompute(buy()), recompute(buy(legs=[], lot=None, be_moved=True, be_pts=1200.0))]
+    df = stats.edge_breakdown(trades)
+    assert ((df["กลุ่ม"] == "เติมไม้") & (df["ค่า"] == "เติม")).any()
+    assert ((df["กลุ่ม"] == "เติมไม้") & (df["ค่า"] == "ไม่เติม")).any()
+    assert ((df["กลุ่ม"] == "ขยับ BE") & (df["ค่า"] == "ขยับ")).any()
+    assert ((df["กลุ่ม"] == "ขยับ BE") & (df["ค่า"] == "ไม่ขยับ")).any()
