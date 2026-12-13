@@ -22,7 +22,14 @@ FOLLOWED = ("ครบ 100%", "ข้ามขั้นตอน")
 MISSED_RULES = (
     "HTF Bias", "POI/โครงสร้าง", "Premium/Discount", "VWAP", "Volume ยืนยัน",
     "Risk % ตามแผน", "SL/TP ตามแผน", "เลี่ยงข่าว", "เข้าก่อนสัญญาณ", "ถือเกินแผน",
+    "Lot ลดหลั่น", "ขยับ BE ตามกฎ",
 )
+POINT = 0.01  # XAUUSD: 1 point = 0.01 in price
+BE_TRIGGER_POINTS = 1000
+LEG_NUMBERS = (2, 3, 4)
+LEG_PARTS = ("lot", "entry", "sl", "exit")
+LEG_COLUMNS = tuple(f"leg{n}_{p}" for n in LEG_NUMBERS for p in LEG_PARTS)
+TRUTHY = frozenset({"ใช่", "yes", "true", "1", "y"})
 EMOTIONS = ("นิ่ง/มั่นใจ", "ลังเล", "FOMO", "ขยับ SL หนี", "กลัว", "โลภ")
 
 TRADE_COLUMNS = (
@@ -33,6 +40,8 @@ TRADE_COLUMNS = (
     "status", "exit_price", "r_manual", "r_multiple", "result", "result_override",
     "link_before", "link_after",
     "followed_plan", "missed_rules", "missed_note", "emotions", "emotion_note", "takeaway",
+    # Pyramiding & BE management (addendum 2026-12-13) — appended so old sheets keep working
+    "lot", *LEG_COLUMNS, "sl_now", "be_moved", "be_pts", "net_risk_r", "scale_review",
 )
 WEEKLY_NOTE_COLUMNS = ("iso_week", "improvement", "updated_at")
 
@@ -42,7 +51,8 @@ DIRECTION_ALIASES = {"buy": "Buy", "long": "Buy", "sell": "Sell", "short": "Sell
 RESULT_ALIASES = {"win": "Win", "loss": "Loss", "be": "BE", "breakeven": "BE"}
 
 FLOAT_FIELDS = frozenset(
-    {"risk_pct", "entry", "sl", "tp", "planned_rr", "exit_price", "r_manual", "r_multiple"}
+    {"risk_pct", "entry", "sl", "tp", "planned_rr", "exit_price", "r_manual", "r_multiple",
+     "lot", "sl_now", "be_pts", "net_risk_r", *LEG_COLUMNS}
 )
 LIST_FIELDS = frozenset({"poi", "zone", "vwap", "volume", "missed_rules", "emotions"})
 
@@ -84,6 +94,16 @@ def _split(s: str) -> list[str]:
 
 
 @dataclass
+class Leg:
+    """An added (scale-in) leg. sl/exit are optional; exit None = closed at the trade's exit."""
+
+    lot: float | None = None
+    entry: float | None = None
+    sl: float | None = None
+    exit: float | None = None
+
+
+@dataclass
 class Trade:
     id: str = ""
     created_at: str = ""
@@ -120,12 +140,28 @@ class Trade:
     emotions: list[str] = field(default_factory=list)
     emotion_note: str = ""
     takeaway: str = ""
+    lot: float | None = None
+    legs: list[Leg] = field(default_factory=list)
+    sl_now: float | None = None
+    be_moved: bool = False
+    be_pts: float | None = None
+    net_risk_r: float | None = None
+    scale_review: str = ""
+
+    def _cell(self, name: str):
+        if name in LEG_COLUMNS:
+            n, part = name[3:].split("_")
+            i = LEG_NUMBERS.index(int(n))
+            return getattr(self.legs[i], part) if i < len(self.legs) else None
+        return getattr(self, name)
 
     def to_row(self) -> list[str]:
         out: list[str] = []
         for name in TRADE_COLUMNS:
-            value = getattr(self, name)
-            if name == "trade_time":
+            value = self._cell(name)
+            if name == "be_moved":
+                out.append("ใช่" if value else "")
+            elif name == "trade_time":
                 out.append(value.strftime(TIME_FMT) if value else "")
             elif name in FLOAT_FIELDS:
                 out.append(format_float(value))
@@ -140,12 +176,14 @@ class Trade:
         """Build a Trade from a header->cell mapping. Never raises on bad cells."""
         kwargs: dict = {}
         warnings: list[str] = []
-        known = {f.name for f in fields(cls)}
+        known = {f.name for f in fields(cls)} | set(LEG_COLUMNS)
         for name in TRADE_COLUMNS:
             if name not in rec or name not in known:
                 continue
             raw = "" if rec[name] is None else str(rec[name])
-            if name == "trade_time":
+            if name == "be_moved":
+                kwargs[name] = raw.strip().lower() in TRUTHY
+            elif name == "trade_time":
                 value = parse_time(raw)
                 if value is None and raw.strip():
                     warnings.append(f"อ่านค่า trade_time ไม่ได้: '{raw}'")
@@ -159,6 +197,12 @@ class Trade:
                 kwargs[name] = _split(raw)
             else:
                 kwargs[name] = raw.strip()
+        legs = []
+        for n in LEG_NUMBERS:
+            parts = {p: kwargs.pop(f"leg{n}_{p}", None) for p in LEG_PARTS}
+            if any(v is not None for v in parts.values()):
+                legs.append(Leg(**parts))
+        kwargs["legs"] = legs
         if "symbol" in kwargs and not kwargs["symbol"]:
             kwargs["symbol"] = "XAUUSD"
         for name, aliases, fallback in (("status", STATUS_ALIASES, "Open"),
