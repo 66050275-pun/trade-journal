@@ -137,6 +137,45 @@ h1 {{ font-weight: 750 !important; letter-spacing: -0.02em; }}
 .g-stat.neg .v {{ color: var(--g-neg); }}
 @media (max-width: 420px) {{ .g-stats {{ grid-template-columns: repeat(2, 1fr); }} .g-stat .v {{ font-size: 20px; }} }}
 
+/* ---- motion: hover lift + light sweep (mouse devices), press feedback (touch) ---- */
+.g-stat, [data-testid="stMetric"], [class*="st-key-glass"], [data-testid="stExpander"] details,
+[data-testid="stDataFrame"], [data-testid="stVegaLiteChart"], [data-testid="stSidebarNavLink"] {{
+  transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s ease, border-color .22s ease,
+              background-color .22s ease;
+}}
+.g-stat {{ position: relative; overflow: hidden; }}
+.g-stat::after {{
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, var(--g-hi) 48%, transparent 66%);
+  transform: translateX(-120%); opacity: .55;
+}}
+@media (hover: hover) {{
+  .g-stat:hover, [data-testid="stMetric"]:hover, [class*="st-key-glass"]:hover {{
+    transform: translateY(-4px) scale(1.015);
+    box-shadow: 0 18px 40px var(--g-shadow), 0 0 0 1px var(--g-hi), inset 0 1px 0 var(--g-hi);
+  }}
+  .g-stat:hover::after {{ transform: translateX(120%); transition: transform .9s ease; }}
+  .g-stat.pos:hover {{ box-shadow: 0 18px 40px var(--g-shadow), 0 0 22px var(--g-pos-bg), inset 0 1px 0 var(--g-hi); }}
+  .g-stat.neg:hover {{ box-shadow: 0 18px 40px var(--g-shadow), 0 0 22px var(--g-neg-bg), inset 0 1px 0 var(--g-hi); }}
+  [data-testid="stExpander"] details:hover, [data-testid="stDataFrame"]:hover,
+  [data-testid="stVegaLiteChart"]:hover {{
+    border-color: var(--g-hi);
+    box-shadow: 0 14px 36px var(--g-shadow), 0 0 0 1px var(--g-hi), inset 0 1px 0 var(--g-hi);
+  }}
+  [data-testid="stSidebarNavLink"]:hover {{ transform: translateX(4px); }}
+  .stButton button:hover, .stDownloadButton button:hover {{
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 10px 24px var(--g-shadow), inset 0 1px 0 var(--g-hi);
+  }}
+  [data-testid="stBaseButton-primary"]:hover {{ filter: brightness(1.06) saturate(1.1); }}
+}}
+.stButton button:active, .stDownloadButton button:active, .g-stat:active,
+[class*="st-key-glass"]:active {{ transform: scale(.97); transition-duration: .08s; }}
+@media (prefers-reduced-motion: reduce) {{
+  *, *::before, *::after {{ transition: none !important; animation: none !important; }}
+  .g-stat:hover, .stButton button:hover {{ transform: none !important; }}
+}}
+
 /* devices without backdrop-filter: a more opaque card instead of glass */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {{
   [data-testid="stExpander"] details, [data-testid="stMetric"], [data-testid="stDataFrame"],

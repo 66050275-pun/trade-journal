@@ -21,3 +21,18 @@ def test_stat_cards_tones_and_escaping():
     html = stat_cards([("Net R", "+2.5R", "pos"), ("Max DD", "3R", "neg"), ("<b>x</b>", "1", "")])
     assert 'class="g-stat pos"' in html and 'class="g-stat neg"' in html
     assert "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html
+
+
+def test_hover_motion_only_for_hover_devices_and_respects_reduced_motion():
+    css = css_for("dark")
+    assert "@media (hover: hover)" in css
+    assert ".g-stat:hover" in css and "translateY(" in css
+    assert ":active" in css  # touch feedback on phones
+    assert "prefers-reduced-motion: reduce" in css
+
+
+def test_calendar_cells_react_to_hover():
+    from journal.ui_calendar import CSS
+
+    assert "@media (hover: hover)" in CSS and ".cal .day:not(.out):hover" in CSS
+    assert "prefers-reduced-motion: reduce" in CSS

@@ -42,6 +42,16 @@ CSS = """
 .cal .wk{background:linear-gradient(160deg, rgba(224,180,58,.20), rgba(224,180,58,.06));
      border:1px solid rgba(224,180,58,.45);box-shadow:inset 0 1px 0 var(--g-hi, rgba(255,255,255,.2))}
 .cal .dot{color:var(--g-gold, #d4a017)}
+.cal .day,.cal .wk{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,border-color .2s ease}
+@media (hover: hover){
+  .cal .day:not(.out):hover,.cal .wk:hover{transform:translateY(-3px) scale(1.06);position:relative;z-index:1;
+     border-color:var(--g-hi, rgba(255,255,255,.4));
+     box-shadow:0 12px 26px var(--g-shadow, rgba(0,0,0,.25)), inset 0 1px 0 var(--g-hi, rgba(255,255,255,.3))}
+  .cal .day.pos:hover{box-shadow:0 12px 26px var(--g-shadow, rgba(0,0,0,.25)), 0 0 18px var(--g-pos-bg, rgba(34,160,90,.3))}
+  .cal .day.neg:hover{box-shadow:0 12px 26px var(--g-shadow, rgba(0,0,0,.25)), 0 0 18px var(--g-neg-bg, rgba(220,60,60,.3))}
+}
+.cal .day:not(.out):active{transform:scale(.95)}
+@media (prefers-reduced-motion: reduce){.cal .day,.cal .wk{transition:none}.cal .day:hover,.cal .wk:hover{transform:none}}
 @media (max-width:420px){
   .cal{font-size:11px;gap:2px;padding:6px}
   .cal .day,.cal .wk{min-height:48px;padding:2px 3px;border-radius:9px}
