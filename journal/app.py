@@ -7,7 +7,7 @@ import os
 
 import streamlit as st
 
-from . import nav, ui_calendar, ui_form, ui_list, ui_summary
+from . import nav, theme, ui_calendar, ui_form, ui_list, ui_summary
 from .store import MemoryStore, Store, open_sheet_store
 
 SETUP_TEXT = """
@@ -66,6 +66,7 @@ def password_ok() -> bool:
 
 def main() -> None:
     st.set_page_config(page_title="Trade Journal", page_icon="📒", layout="centered")
+    theme.inject()
     if not password_ok():
         return
     try:

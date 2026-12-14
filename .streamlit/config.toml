@@ -1,6 +1,18 @@
-[theme]
-base = "dark"
-primaryColor = "#d4a017"
+# Light and dark both defined: the app follows the device's system setting,
+# and the viewer can switch in ⋮ → Settings → Theme. The glass layer is journal/theme.py.
+[theme.light]
+primaryColor = "#b8860b"
+backgroundColor = "#f4f1ea"
+secondaryBackgroundColor = "#fbf8f2"
+textColor = "#1d2433"
+baseRadius = "large"
+
+[theme.dark]
+primaryColor = "#e0b43a"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#161c30"
+textColor = "#e8eaf0"
+baseRadius = "large"
 
 [browser]
 gatherUsageStats = false

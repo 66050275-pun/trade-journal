@@ -20,25 +20,31 @@ THAI_MONTHS_FULL = ("มกราคม", "กุมภาพันธ์", "ม
 
 CSS = """
 <style>
-.cal{display:grid;grid-template-columns:repeat(7, 1fr) 1.2fr;gap:3px;width:100%;
-     font-family:inherit;font-size:13px;box-sizing:border-box}
+.cal{display:grid;grid-template-columns:repeat(7, 1fr) 1.2fr;gap:4px;width:100%;
+     font-family:inherit;font-size:13px;box-sizing:border-box;padding:10px;border-radius:20px;
+     background:var(--g-card, rgba(128,128,128,.06));border:1px solid var(--g-border, rgba(128,128,128,.2));
+     -webkit-backdrop-filter:blur(var(--g-blur, 18px)) saturate(170%);backdrop-filter:blur(var(--g-blur, 18px)) saturate(170%);
+     box-shadow:0 10px 30px var(--g-shadow, rgba(0,0,0,.2)), inset 0 1px 0 var(--g-hi, rgba(255,255,255,.2))}
 .cal *{box-sizing:border-box}
-.cal .h{text-align:center;font-weight:600;opacity:.7;padding:2px 0}
-.cal .day,.cal .wk{min-height:58px;border-radius:6px;padding:3px 4px;overflow:hidden;
-     display:flex;flex-direction:column;gap:1px;min-width:0}
-.cal .d{font-size:11px;opacity:.75}
+.cal .h{text-align:center;font-weight:600;color:var(--g-muted, inherit);padding:2px 0}
+.cal .day,.cal .wk{min-height:58px;border-radius:12px;padding:4px 5px;overflow:hidden;
+     display:flex;flex-direction:column;gap:1px;min-width:0;border:1px solid transparent}
+.cal .d{font-size:11px;color:var(--g-muted, inherit)}
 .cal .r{font-weight:700;white-space:nowrap}
-.cal .n{font-size:11px;opacity:.8;white-space:nowrap}
-.cal .day.none{background:rgba(128,128,128,.08)}
+.cal .n{font-size:11px;color:var(--g-muted, inherit);white-space:nowrap}
+.cal .day.none{background:var(--g-input, rgba(128,128,128,.08));border-color:var(--g-border, transparent)}
 .cal .day.out{background:transparent}
-.cal .day.pos{background:rgba(34,160,90,.28)}
-.cal .day.neg{background:rgba(220,60,60,.28)}
-.cal .day.be{background:rgba(150,150,150,.28)}
-.cal .wk{background:rgba(212,160,23,.14);border:1px solid rgba(212,160,23,.4)}
-.cal .dot{color:#d4a017}
+.cal .day.pos{background:var(--g-pos-bg, rgba(34,160,90,.28));border-color:var(--g-pos-bg, transparent)}
+.cal .day.pos .r{color:var(--g-pos, inherit)}
+.cal .day.neg{background:var(--g-neg-bg, rgba(220,60,60,.28));border-color:var(--g-neg-bg, transparent)}
+.cal .day.neg .r{color:var(--g-neg, inherit)}
+.cal .day.be{background:var(--g-be-bg, rgba(150,150,150,.28))}
+.cal .wk{background:linear-gradient(160deg, rgba(224,180,58,.20), rgba(224,180,58,.06));
+     border:1px solid rgba(224,180,58,.45);box-shadow:inset 0 1px 0 var(--g-hi, rgba(255,255,255,.2))}
+.cal .dot{color:var(--g-gold, #d4a017)}
 @media (max-width:420px){
-  .cal{font-size:11px;gap:2px}
-  .cal .day,.cal .wk{min-height:48px;padding:2px}
+  .cal{font-size:11px;gap:2px;padding:6px}
+  .cal .day,.cal .wk{min-height:48px;padding:2px 3px;border-radius:9px}
   .cal .d,.cal .n{font-size:9px}
 }
 </style>

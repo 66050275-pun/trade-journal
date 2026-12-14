@@ -148,7 +148,7 @@ def show_trades(trades: list[Trade], key: str) -> None:
     trade_id = selected_id(df.index, list(rows))
     t = next((x for x in trades if x.id == trade_id), None) if trade_id else None
     if t is not None:
-        with st.container(border=True):
+        with st.container(key=f"glass_{key}_detail"):
             _details(t)
             if st.button("แก้ไขไม้นี้", key=f"{key}_edit"):
                 nav.open_in_form(t.id)

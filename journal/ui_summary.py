@@ -8,7 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from . import stats
+from . import stats, theme
 from .store import Store, StoreError
 from .ui_form import defaults_from_last
 from .ui_list import filter_trades, period_filter
@@ -44,6 +44,12 @@ def _fmt(x, suffix: str = "", signed: bool = False) -> str:
     return f"{x:+g}{suffix}" if signed else f"{x:g}{suffix}"
 
 
+def _tone(x) -> str:
+    if x is None or x == 0:
+        return ""
+    return "pos" if x > 0 else "neg"
+
+
 def page(store: Store) -> None:
     st.title("สรุปผล")
     try:
@@ -75,16 +81,16 @@ def page(store: Store) -> None:
         return
 
     o = stats.overall(shown)
-    c = st.columns(4)
-    c[0].metric("ไม้ที่ปิด", o["n"])
-    c[1].metric("Win Rate", f"{o['win_rate']:g}%")
-    c[2].metric("Expectancy", _fmt(o["expectancy"], "R", signed=True))
-    c[3].metric("Net R", _fmt(o["net_r"], "R", signed=True))
-    c = st.columns(4)
-    c[0].metric("Max DD", _fmt(o["max_dd_r"], "R"))
-    c[1].metric("ทำตามแผน", _fmt(o["on_plan_pct"], "%"))
-    c[2].metric("Good Loss", o["good_loss"])
-    c[3].metric("Bad Win", o["bad_win"])
+    st.html(theme.stat_cards([
+        ("ไม้ที่ปิด", str(o["n"]), ""),
+        ("Win Rate", f"{o['win_rate']:g}%", ""),
+        ("Expectancy", _fmt(o["expectancy"], "R", signed=True), _tone(o["expectancy"])),
+        ("Net R", _fmt(o["net_r"], "R", signed=True), _tone(o["net_r"])),
+        ("Max DD", _fmt(o["max_dd_r"], "R"), "neg" if o["max_dd_r"] else ""),
+        ("ทำตามแผน", _fmt(o["on_plan_pct"], "%"), ""),
+        ("Good Loss", str(o["good_loss"]), ""),
+        ("Bad Win", str(o["bad_win"]), "neg" if o["bad_win"] else ""),
+    ]))
 
     st.subheader("R สะสม")
     eq = stats.equity_curve(shown)
@@ -94,7 +100,9 @@ def page(store: Store) -> None:
                  alt.Tooltip("r:Q", title="R", format="+.2f"),
                  alt.Tooltip("cum_r:Q", title="R สะสม", format="+.2f")])
     zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeDash=[4, 4]).encode(y="y:Q")
-    st.altair_chart(zero + line, width="stretch")
+    gold = theme.PALETTES[theme.current_mode()]["gold"]
+    st.altair_chart((zero + line.mark_line(point=alt.OverlayMarkDef(color=gold, filled=True), color=gold)).properties(background="transparent")
+                    .configure_view(strokeWidth=0), width="stretch")
 
     st.subheader("สรุปรายสัปดาห์")
     weekly = stats.weekly_table(shown, notes)
