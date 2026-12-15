@@ -43,7 +43,8 @@ def test_theme_follows_app_palette():
         html = ui_strategy.render_html(mode)
         pal = theme.PALETTES[mode]
         assert ui_strategy.MARKER not in html
-        assert f"color-scheme:{mode}" in html
+        assert "color-scheme:normal" in html  # matches Streamlit's page, keeps iframe see-through
         assert pal["card"] in html and pal["gold"] in html and pal["pos"] in html
         assert '"embed": true' in html
-    assert "color-scheme:dark" in ui_strategy.render_html("unknown")
+    dark = theme.PALETTES["dark"]
+    assert dark["card"] in ui_strategy.render_html("unknown")

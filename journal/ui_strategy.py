@@ -52,7 +52,9 @@ def theme_block(mode: str) -> str:
           "gold": pal["gold"], "embed": True}
     decl = ";".join(f"{k}:{v}" for k, v in css_vars.items())
     payload = json.dumps(js).replace("</", "<\\/")
-    return (f"<style>:root{{color-scheme:{mode};{decl}}}</style>"
+    # color-scheme stays "normal" like Streamlit's own page: an iframe whose scheme differs
+    # from its parent gets an opaque backdrop, which hid the app background in dark mode.
+    return (f"<style>:root{{color-scheme:normal;{decl}}}html{{background:transparent}}</style>"
             f"<script>window.SIM_THEME={payload};</script>")
 
 
