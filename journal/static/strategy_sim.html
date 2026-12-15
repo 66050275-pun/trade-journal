@@ -7,45 +7,51 @@
 <meta name="claude:search" content="An educational candlestick simulator that replays six Smart Money Concept setups one candle at a time: SMC, liquidity, order block, liquidity sweep entry, Power of 3 and the smart money trap. Labels such as BOS, ChoCh, OB, IDM, equal-high liquidity, entry, stop loss and take profit pop in as they form, with a Thai explanation beside the chart. Dark trading-terminal look with play, step, speed and random-scenario controls; the price data is randomly generated, not real.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#07090c;--panel:#10141a;--line:#232a33;--ink:#e9edf2;--mut:#9aa5b1;--gold:#f2c14e;--bull:#2bd4a4;--bear:#ff5d6c;--blue:#7d9bff}
+:root{color-scheme:dark;--bg:#0b1020;--page:#0b1020;--card:rgba(255,255,255,.06);--cards:rgba(22,28,48,.92);--input:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--hi:rgba(255,255,255,.22);--shadow:rgba(0,0,0,.35);--ink:#e8eaf0;--mut:rgba(232,234,240,.62);--gold:#e0b43a;--gold2:#f6d77a;--ongold:#1b1405;--accent:#8c9bff;--blur:22px}
+@media(max-width:640px){:root{--blur:14px}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 "Source Sans 3","Source Sans Pro",system-ui,sans-serif;overflow-x:clip}
 header,main{max-width:1240px;margin:0 auto;padding:0 16px}
 header{padding-top:18px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
-h1{font-size:clamp(24px,4.6vw,36px);line-height:1.05;margin:0;font-weight:700}
-h1 b{color:var(--gold);font-weight:700}
+h1{font-size:clamp(24px,4.6vw,36px);line-height:1.05;margin:0;font-weight:750;letter-spacing:-.02em}
+h1 b{color:var(--gold);font-weight:750}
 .note{font-size:13px;color:var(--mut);margin:0}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 10px;max-width:1240px;margin:0 auto;scrollbar-width:none}
+.glass,.stage,.card{background:var(--card);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px var(--shadow),inset 0 1px 0 var(--hi)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.stage,.card{background:var(--cards)}}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 12px;max-width:1240px;margin:0 auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;font:500 15px "IBM Plex Sans Thai",sans-serif;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer}
-.tabs button[aria-selected=true]{color:#111;background:var(--gold);border-color:var(--gold);font-weight:600}
-.stage{position:relative;background:#0a0d11;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+button{font:600 15px "Source Sans 3","Source Sans Pro",system-ui,sans-serif;color:var(--ink);background:var(--card);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:999px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px var(--shadow),inset 0 1px 0 var(--hi);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.tabs button{flex:none;padding:8px 16px;color:var(--mut)}
+.tabs button[aria-selected=true],button.main{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--ongold);border-color:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(224,180,58,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+@media(hover:hover){button:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 10px 24px var(--shadow),inset 0 1px 0 var(--hi)}button.main:hover,.tabs button[aria-selected=true]:hover{filter:brightness(1.06) saturate(1.1)}}
+button:active{transform:scale(.97);transition-duration:.08s}
+.stage{position:relative;overflow:hidden}
 canvas{display:block;width:100%;height:clamp(320px,54vh,560px);touch-action:pan-y}
-.hud{position:absolute;left:12px;top:10px;font-size:13px;color:var(--mut);pointer-events:none}
+.hud{position:absolute;left:14px;top:10px;font-size:13px;color:var(--mut);pointer-events:none}
 .hud b{color:var(--ink);font-weight:600}
 .cap{min-height:58px;padding:12px 16px;border-top:1px solid var(--line);font-size:16px;display:flex;gap:10px;align-items:flex-start}
 .cap i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px;background:var(--gold)}
-.cap.pop{animation:pop .35s ease-out}
-@keyframes pop{from{background:rgba(242,193,78,.14)}to{background:transparent}}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
-.ctl button{font:500 15px "IBM Plex Sans Thai",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
-.ctl button.main{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700;min-width:96px}
-.ctl button:focus-visible,.tabs button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.cap.pop{animation:pop .4s ease-out}
+@keyframes pop{from{background:var(--hi)}to{background:transparent}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.ctl button{min-width:44px;padding:0 16px}
+.ctl button.main{min-width:100px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ctl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
 .grow{flex:1 1 220px;display:flex;align-items:center;gap:10px}
 input[type=range]{accent-color:var(--gold);width:100%;min-height:44px}
 #spd{width:110px}
 .cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin:6px 0 30px}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.card h2{margin:0 0 4px;font-size:22px;line-height:1.2}
+.card{padding:16px 18px}
+.card h2{margin:0 0 4px;font-size:22px;line-height:1.2;font-weight:700}
 .card h3{margin:16px 0 4px;font-size:15px;color:var(--gold)}
 .card p{margin:4px 0}
 .card ul{margin:4px 0;padding-left:20px}
 .card li{margin:3px 0}
-.kw{font-weight:600;color:var(--blue)}
+.kw{font-weight:700;color:var(--accent)}
 .mir{font-size:13px;color:var(--mut);margin-top:12px}
 ol#log{list-style:none;margin:6px 0 0;padding:0;max-height:420px;overflow:auto}
 ol#log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -54,8 +60,13 @@ ol#log li:not(:first-child){color:var(--mut)}
 ol#log span{flex:none;font-size:12px;color:var(--mut);width:52px;padding-top:2px}
 .empty{color:var(--mut);font-size:14px}
 footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;font-size:13px;color:var(--mut)}
-@media (prefers-reduced-motion:reduce){.cap.pop{animation:none}}
+html.embed header,html.embed footer{display:none}
+html.embed body{background:transparent}
+html.embed .tabs{padding:4px 2px 12px}
+html.embed main{padding:0 2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<!--SIM_THEME-->
 </head>
 <body>
 <header>
@@ -92,7 +103,9 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rng;
 const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const R=(a,b)=>a+(b-a)*rng(), RI=(a,b)=>Math.floor(R(a,b+1));
-const COL={bos:'#7d9bff',choch:'#d29bff',idm:'#ffb86b',liq:'#f2c14e',dem:'#5b7cff',sup:'#ff5d6c',acc:'#aab4c0',ent:'#f2c14e',tp:'#2bd4a4',sl:'#ff5d6c',man:'#ff9f43',dis:'#2bd4a4',w:'#e9edf2'};
+const TH=Object.assign({ink:'#e8eaf0',muted:'rgba(232,234,240,.62)',pill:'rgba(22,28,48,.94)',grid:'rgba(255,255,255,.07)',pos:'#3ddc97',neg:'#ff6b6b',gold:'#e0b43a',bos:'#8c9bff',choch:'#d29bff',idm:'#ffb86b',dem:'#6f7dff',acc:'#a0aabe',man:'#ff9f43',mark:'#ffffff',embed:false},window.SIM_THEME||{});
+if(TH.embed)document.documentElement.classList.add('embed');
+const COL={bos:TH.bos,choch:TH.choch,idm:TH.idm,liq:TH.gold,dem:TH.dem,sup:TH.neg,acc:TH.acc,ent:TH.gold,tp:TH.pos,sl:TH.neg,man:TH.man,dis:TH.pos,w:TH.ink};
 
 function gen(sc,mir){
   const defs=sc.path,V=[];
@@ -286,7 +299,7 @@ document.getElementById('spd').oninput=e=>st.spd=+e.target.value;
 scr.oninput=()=>{setPlay(false);st.ph=+scr.value};
 addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.key==' '){e.preventDefault();setPlay(!st.play)}else if(e.key=='ArrowRight')document.getElementById('bSt').click();else if(e.key=='ArrowLeft')document.getElementById('bBk').click()});
 
-const FONT='"IBM Plex Sans Thai",system-ui,sans-serif';
+const FONT='"Source Sans 3","Source Sans Pro",system-ui,sans-serif';
 function pill(L,x,y,txt,col,al,opt={}){
   ctx.font='600 12px '+FONT;const w=ctx.measureText(txt).width+14,h=20;
   let px=opt.left?x:opt.right?x-w:x-w/2,py=y-h/2;
@@ -295,9 +308,9 @@ function pill(L,x,y,txt,col,al,opt={}){
   L.push({x:px,y:py,w,h});
   const sc=al<1&&!RM?.7+.3*al:1;
   ctx.save();ctx.globalAlpha=Math.min(1,al*1.4);ctx.translate(px+w/2,py+h/2);ctx.scale(sc,sc);
-  ctx.fillStyle=opt.solid?col:'#0b0e13';ctx.strokeStyle=col;ctx.lineWidth=1.2;
+  ctx.fillStyle=opt.solid?col:TH.pill;ctx.strokeStyle=col;ctx.lineWidth=1.2;
   ctx.beginPath();ctx.roundRect?ctx.roundRect(-w/2,-h/2,w,h,10):ctx.rect(-w/2,-h/2,w,h);ctx.fill();ctx.stroke();
-  ctx.fillStyle=opt.solid?'#0b0e13':col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,0,1);
+  ctx.fillStyle=opt.solid?TH.pill:col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,0,1);
   ctx.restore();
 }
 function draw(now){
@@ -308,7 +321,7 @@ function draw(now){
   const X=i=>Lp+(i+.5)*cw,Y=v=>Tp+(1-(v-g.y0)/(g.y1-g.y0))*(H-Tp-Bp);
   const P=v=>(st.base+v*1.6).toFixed(1);
   ctx.font='12px '+FONT;ctx.textBaseline='middle';ctx.textAlign='left';
-  for(let k=0;k<=5;k++){const v=g.y0+(g.y1-g.y0)*k/5,y=Y(v);ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Lp,y);ctx.lineTo(W-Rp,y);ctx.stroke();ctx.fillStyle='#5f6b78';ctx.fillText(P(v),W-Rp+6,y)}
+  for(let k=0;k<=5;k++){const v=g.y0+(g.y1-g.y0)*k/5,y=Y(v);ctx.strokeStyle=TH.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Lp,y);ctx.lineTo(W-Rp,y);ctx.stroke();ctx.fillStyle=TH.muted;ctx.fillText(P(v),W-Rp+6,y)}
   const ph=st.ph,k0=Math.floor(ph),fr=ph-k0,lastFull=k0-1;
   const vis=a=>ph>=a.at+1;
   for(const a of g.A){if(vis(a)){if(a.t0==null)a.t0=now}else a.t0=null}
@@ -324,12 +337,12 @@ function draw(now){
   for(let i=0;i<g.N&&i<=k0;i++){
     let c=g.C[i];
     if(i==k0){if(fr<=0||i>=g.N)break;const cc=c.o+(c.c-c.o)*fr;c={o:c.o,c:cc,h:Math.max(c.o,cc)+(c.h-Math.max(c.o,c.c))*fr,l:Math.min(c.o,cc)-(Math.min(c.o,c.c)-c.l)*fr}}
-    const up=c.c>=c.o,col=up?'#2bd4a4':'#ff5d6c',x=X(i);
+    const up=c.c>=c.o,col=up?TH.pos:TH.neg,x=X(i);
     ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(x)+.5,Y(c.h));ctx.lineTo(Math.round(x)+.5,Y(c.l));ctx.stroke();
     const y0=Y(Math.max(c.o,c.c)),y1=Y(Math.min(c.o,c.c));ctx.fillRect(x-bw/2,y0,bw,Math.max(1,y1-y0));
   }
   // OB candle highlight
-  for(const a of g.A)if(a.mark!=null&&vis(a)){const c=g.C[a.mark],x=X(a.mark);ctx.globalAlpha=al(a);ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.strokeRect(x-bw/2-3,Y(c.h)-3,bw+6,Y(c.l)-Y(c.h)+6);ctx.globalAlpha=1}
+  for(const a of g.A)if(a.mark!=null&&vis(a)){const c=g.C[a.mark],x=X(a.mark);ctx.globalAlpha=al(a);ctx.strokeStyle=TH.mark;ctx.lineWidth=1.5;ctx.strokeRect(x-bw/2-3,Y(c.h)-3,bw+6,Y(c.l)-Y(c.h)+6);ctx.globalAlpha=1}
   // lines
   for(const a of g.A)if(a.t=='line'&&vis(a)){const x0=X(a.i0),x1=Math.max(x0+cw,endX(a.i1)),y=Y(a.p),c=COL[a.c];ctx.globalAlpha=al(a);ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(a.dash?[5,4]:[]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+(x1-x0)*(RM?1:al(a)),y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;pill(L,(x0+x1)/2,y,a.txt,c,al(a))}
   // trend
@@ -337,18 +350,18 @@ function draw(now){
   // trades
   for(const a of g.A)if(a.t=='trade'&&vis(a)){
     const x0=X(a.i)-cw/2,x1=X(Math.min(a.end>=0?a.end:g.N-1,Math.max(lastFull,a.i)))+cw/2,ye=Y(a.e),yt=Y(a.tp),ys=Y(a.sl),A=al(a);
-    ctx.globalAlpha=A*.16;ctx.fillStyle='#2bd4a4';ctx.fillRect(x0,Math.min(ye,yt),x1-x0,Math.abs(yt-ye));
-    ctx.fillStyle='#ff5d6c';ctx.fillRect(x0,Math.min(ye,ys),x1-x0,Math.abs(ys-ye));
+    ctx.globalAlpha=A*.16;ctx.fillStyle=TH.pos;ctx.fillRect(x0,Math.min(ye,yt),x1-x0,Math.abs(yt-ye));
+    ctx.fillStyle=TH.neg;ctx.fillRect(x0,Math.min(ye,ys),x1-x0,Math.abs(ys-ye));
     ctx.globalAlpha=A;ctx.lineWidth=1.4;
-    [[ye,'#f2c14e'],[yt,'#2bd4a4'],[ys,'#ff5d6c']].forEach(([y,c])=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke()});
+    [[ye,TH.gold],[yt,TH.pos],[ys,TH.neg]].forEach(([y,c])=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke()});
     ctx.globalAlpha=1;
-    pill(L,x0-4,ye,'ENTRY','#f2c14e',A,{right:1,solid:1});
-    pill(L,x1+4,yt,'TP '+P(a.tp),'#2bd4a4',A,{left:1});
-    pill(L,x1+4,ys,'SL','#ff5d6c',A,{left:1});
+    pill(L,x0-4,ye,'ENTRY',TH.gold,A,{right:1,solid:1});
+    pill(L,x1+4,yt,'TP '+P(a.tp),TH.pos,A,{left:1});
+    pill(L,x1+4,ys,'SL',TH.neg,A,{left:1});
   }
   // tags
   for(const a of g.A)if(a.t=='tag'&&vis(a)&&a.i>=0){
-    const c=g.C[a.i],x=X(a.i),above=a.side=='a',y=above?Y(c.h)-8:Y(c.l)+8,col=COL[a.c]||'#e9edf2',A=al(a);
+    const c=g.C[a.i],x=X(a.i),above=a.side=='a',y=above?Y(c.h)-8:Y(c.l)+8,col=COL[a.c]||TH.ink,A=al(a);
     ctx.globalAlpha=A;ctx.fillStyle=col;ctx.beginPath();if(above){ctx.moveTo(x,y);ctx.lineTo(x-5,y-7);ctx.lineTo(x+5,y-7)}else{ctx.moveTo(x,y);ctx.lineTo(x-5,y+7);ctx.lineTo(x+5,y+7)}ctx.fill();ctx.globalAlpha=1;
     pill(L,x,above?y-20:y+20,a.txt,col,A,{dir:above?-1:1});
   }

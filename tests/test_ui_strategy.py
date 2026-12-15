@@ -34,3 +34,16 @@ def test_strategy_page_in_navigation(monkeypatch):
 
     page = nav.PAGES["strategy"]
     assert page.title == "Trade Strategy" and page.url_path == "strategy"
+
+
+def test_theme_follows_app_palette():
+    from journal import theme
+
+    for mode in ("dark", "light"):
+        html = ui_strategy.render_html(mode)
+        pal = theme.PALETTES[mode]
+        assert ui_strategy.MARKER not in html
+        assert f"color-scheme:{mode}" in html
+        assert pal["card"] in html and pal["gold"] in html and pal["pos"] in html
+        assert '"embed": true' in html
+    assert "color-scheme:dark" in ui_strategy.render_html("unknown")
