@@ -50,7 +50,8 @@ def _run_page(module_name: str):
 
 
 @pytest.mark.parametrize("module", ["journal.ui_form", "journal.ui_list",
-                                    "journal.ui_summary", "journal.ui_calendar"])
+                                    "journal.ui_summary", "journal.ui_calendar",
+                                    "journal.ui_strategy"])
 def test_demo_each_page_renders(module):
     at = AppTest.from_function(_run_page, args=(module,), default_timeout=20).run()
     assert not at.exception, at.exception

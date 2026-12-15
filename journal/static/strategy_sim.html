@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จำลองกราฟ Smart Money</title>
+<meta name="claude:search" content="An educational candlestick simulator that replays six Smart Money Concept setups one candle at a time: SMC, liquidity, order block, liquidity sweep entry, Power of 3 and the smart money trap. Labels such as BOS, ChoCh, OB, IDM, equal-high liquidity, entry, stop loss and take profit pop in as they form, with a Thai explanation beside the chart. Dark trading-terminal look with play, step, speed and random-scenario controls; the price data is randomly generated, not real.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090c;--panel:#10141a;--line:#232a33;--ink:#e9edf2;--mut:#9aa5b1;--gold:#f2c14e;--bull:#2bd4a4;--bear:#ff5d6c;--blue:#7d9bff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:18px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+h1{font-size:clamp(24px,4.6vw,36px);line-height:1.05;margin:0;font-weight:700}
+h1 b{color:var(--gold);font-weight:700}
+.note{font-size:13px;color:var(--mut);margin:0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 10px;max-width:1240px;margin:0 auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:500 15px "IBM Plex Sans Thai",sans-serif;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{color:#111;background:var(--gold);border-color:var(--gold);font-weight:600}
+.stage{position:relative;background:#0a0d11;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(320px,54vh,560px);touch-action:pan-y}
+.hud{position:absolute;left:12px;top:10px;font-size:13px;color:var(--mut);pointer-events:none}
+.hud b{color:var(--ink);font-weight:600}
+.cap{min-height:58px;padding:12px 16px;border-top:1px solid var(--line);font-size:16px;display:flex;gap:10px;align-items:flex-start}
+.cap i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px;background:var(--gold)}
+.cap.pop{animation:pop .35s ease-out}
+@keyframes pop{from{background:rgba(242,193,78,.14)}to{background:transparent}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.ctl button{font:500 15px "IBM Plex Sans Thai",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+.ctl button.main{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700;min-width:96px}
+.ctl button:focus-visible,.tabs button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.grow{flex:1 1 220px;display:flex;align-items:center;gap:10px}
+input[type=range]{accent-color:var(--gold);width:100%;min-height:44px}
+#spd{width:110px}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin:6px 0 30px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{margin:0 0 4px;font-size:22px;line-height:1.2}
+.card h3{margin:16px 0 4px;font-size:15px;color:var(--gold)}
+.card p{margin:4px 0}
+.card ul{margin:4px 0;padding-left:20px}
+.card li{margin:3px 0}
+.kw{font-weight:600;color:var(--blue)}
+.mir{font-size:13px;color:var(--mut);margin-top:12px}
+ol#log{list-style:none;margin:6px 0 0;padding:0;max-height:420px;overflow:auto}
+ol#log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+ol#log li:first-child{color:var(--ink)}
+ol#log li:not(:first-child){color:var(--mut)}
+ol#log span{flex:none;font-size:12px;color:var(--mut);width:52px;padding-top:2px}
+.empty{color:var(--mut);font-size:14px}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 30px;font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){.cap.pop{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>จำลองกราฟ <b>Smart Money</b></h1>
+<p class="note">ข้อมูลแท่งเทียนสุ่มขึ้นใหม่ทุกครั้ง เพื่อการศึกษาเท่านั้น ไม่ใช่ราคาจริงและไม่ใช่สัญญาณเทรด</p>
+</header>
+<nav class="tabs" id="tabs" role="tablist" aria-label="เลือกกลยุทธ์"></nav>
+<main>
+<section class="stage">
+<canvas id="cv" aria-label="กราฟแท่งเทียนจำลอง"></canvas>
+<div class="hud" id="hud"></div>
+<div class="cap" id="cap"><i></i><span id="capt">กดเล่นเพื่อดูกราฟค่อยๆ เกิดทีละแท่ง</span></div>
+</section>
+<div class="ctl">
+<button id="bRe" title="เล่นใหม่ตั้งแต่ต้น">↺ ตั้งต้น</button>
+<button id="bBk" title="ถอยหนึ่งแท่ง" aria-label="ถอยหนึ่งแท่ง">◀</button>
+<button id="bPl" class="main">❚❚ หยุด</button>
+<button id="bSt" title="ไปหนึ่งแท่ง" aria-label="ไปหนึ่งแท่ง">▶︎|</button>
+<button id="bNw">สุ่มกราฟใหม่</button>
+<button id="bMr">สลับเป็นขาลง</button>
+<label>ความเร็ว <input type="range" id="spd" min="2" max="24" value="7"></label>
+<div class="grow"><input type="range" id="scr" min="0" max="10" value="0" aria-label="ตำแหน่งแท่งเทียน"></div>
+</div>
+<div class="cols">
+<article class="card" id="info"></article>
+<section class="card"><h2>เหตุการณ์บนกราฟ</h2><ol id="log"></ol></section>
+</div>
+</main>
+<footer>แต่ละกลยุทธ์ถูกจัดฉากให้เกิดรูปแบบครบให้ดู ในตลาดจริงรูปแบบเหล่านี้ล้มเหลวได้บ่อย ใช้ฝึกตาและทดสอบไอเดียเท่านั้น</footer>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rng;
+const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const R=(a,b)=>a+(b-a)*rng(), RI=(a,b)=>Math.floor(R(a,b+1));
+const COL={bos:'#7d9bff',choch:'#d29bff',idm:'#ffb86b',liq:'#f2c14e',dem:'#5b7cff',sup:'#ff5d6c',acc:'#aab4c0',ent:'#f2c14e',tp:'#2bd4a4',sl:'#ff5d6c',man:'#ff9f43',dis:'#2bd4a4',w:'#e9edf2'};
+
+function gen(sc,mir){
+  const defs=sc.path,V=[];
+  defs.forEach(d=>V.push(typeof d.v=='function'?d.v(V)+R(-1,1)*(d.j??.3):d.v+R(-1,1)*(d.j??1.2)));
+  const W=V.map(v=>mir?100-v:v),C=[],E=[-1];
+  let prev=W[0];
+  for(let k=1;k<W.length;k++){
+    const A=W[k-1],B=W[k],d=defs[k],dist=Math.abs(B-A),s=Math.sign(B-A)||1;
+    const n=Math.max(2,d.n??Math.round(dist/3.2)+RI(-1,1)),step=dist/n;
+    const wk=()=>.12+R(0,.45)*Math.min(step,3);
+    for(let j=1;j<=n;j++){
+      const o=prev,last=j==n;let c;
+      if(last)c=d.w?B-s*Math.min(dist*.35,2.4):B;
+      else{c=A+(B-A)*j/n+R(-.5,.5)*step;c=Math.min(Math.max(c,Math.min(A,B)+.2),Math.max(A,B)-.2)}
+      let h=Math.max(o,c),l=Math.min(o,c);
+      if(last){
+        if(d.w){if(s>0){h=B;l-=wk()*.4}else{l=B;h+=wk()*.4}}
+        else if(s>0){h+=R(.25,.8);l-=wk()*.4}else{l-=R(.25,.8);h+=wk()*.4}
+      }else{h=Math.min(h+wk(),Math.max(A,B));l=Math.max(l-wk(),Math.min(A,B))}
+      C.push({o,h,l,c});prev=c;
+    }
+    E.push(C.length-1);
+  }
+  const N=C.length,u=(sc.bull?1:-1)*(mir?-1:1);
+  const peak=k=>W[k]>W[k-1];
+  const lv=k=>{const i=E[k],j=Math.min(i+1,N-1);return peak(k)?Math.max(C[i].h,C[j].h):Math.min(C[i].l,C[j].l)};
+  const cls=(p,f,up)=>{for(let i=Math.max(0,f);i<N;i++)if(up?C[i].c>p:C[i].c<p)return i;return -1};
+  const touch=(p,f,up)=>{for(let i=Math.max(0,f);i<N;i++)if(up?C[i].h>=p:C[i].l<=p)return i;return -1};
+  const brk=(k,f)=>cls(lv(k),Math.max(f??0,E[k]+1),peak(k));
+  const ob=k=>{const x=C[E[k]];return peak(k)?{lo:Math.min(x.o,x.c),hi:x.h}:{lo:x.l,hi:Math.max(x.o,x.c)}};
+  const span=(a,b)=>{let hi=-1e9,lo=1e9;for(let i=Math.max(0,a);i<=b;i++){hi=Math.max(hi,C[i].h);lo=Math.min(lo,C[i].l)}return{lo,hi}};
+  const A=[];
+  const g={C,E,W,N,u,mir,peak,lv,cls,touch,brk,ob,span,
+    T:(a,b)=>mir?b:a,S:s=>mir?(s=='a'?'b':'a'):s,
+    zc:()=>u>0?'dem':'sup',
+    add:o=>{if(o.at!=null&&o.at>=0)A.push(o)},
+    trade(i,e,sl,tp,note){
+      if(i<0)return;
+      const ht=touch(tp,i+1,u>0),hs=touch(sl,i+1,u<0);
+      const win=ht>=0&&(hs<0||ht<hs||(ht==hs)),end=win?ht:hs;
+      A.push({t:'trade',i,e,sl,tp,at:i,end,note});
+      if(end>=0)A.push({t:'tag',i:end,side:win?(u>0?'a':'b'):(u>0?'b':'a'),txt:win?'ถึงเป้า TP':'โดน SL',c:win?'tp':'sl',at:end,note:win?'ราคาวิ่งถึงเป้าหมาย (TP)':'ราคาชน Stop loss ก่อน ในการสุ่มรอบนี้ setup ไม่สำเร็จ'});
+    }};
+  sc.ann(g);
+  g.A=A;return g;
+}
+
+const SC=[
+{id:'smc',name:'Smart Money Concept',bull:true,
+ path:[{v:50},{v:66},{v:56},{v:76},{v:67},{v:72},{v:V=>V[4]-3.2},{v:V=>V[5]-2.8},{v:V=>V[2]+.6},{v:V=>V[7]+3},{v:V=>V[2]+.9},{v:V=>V[3]+9}],
+ ann(g){const{E,lv,brk,T,S,add,u}=g;
+  const b1=brk(1);add({t:'line',i0:E[1],i1:b1,p:lv(1),txt:'BOS',c:'bos',at:b1,note:T('ราคาปิดเหนือ High เดิม = BOS โครงสร้างขาขึ้นยืนยัน','ราคาปิดใต้ Low เดิม = BOS โครงสร้างขาลงยืนยัน')});
+  const z=g.ob(2);add({t:'box',i0:E[2],lo:z.lo,hi:z.hi,txt:'OB',c:g.zc(),mark:E[2],at:b1,note:T('แท่งแดงแท่งสุดท้ายก่อนพุ่งไปทำ BOS = Order Block (OB)','แท่งเขียวแท่งสุดท้ายก่อนทิ้งตัวไปทำ BOS = Order Block (OB)')});
+  const b4=brk(4);add({t:'line',i0:E[4],i1:b4,p:lv(4),txt:'IDM',c:'idm',dash:1,at:E[4]+1,note:T('ย่อตัวแรกหลัง BOS = IDM เหยื่อล่อ คนรีบซื้อแล้ววาง Stop ไว้ใต้จุดนี้','เด้งแรกหลัง BOS = IDM เหยื่อล่อ คนรีบขายแล้ววาง Stop ไว้เหนือจุดนี้')});
+  add({t:'tag',i:b4,side:S('b'),txt:'กวาด IDM',c:'idm',at:b4,note:'ราคาทะลุ IDM กิน Stop ของคนที่เข้าเร็ว แล้ววิ่งต่อเข้าหา OB'});
+  add({t:'trend',pts:[[E[3],lv(3)],[E[5],lv(5)],[E[7],lv(7)]],to:E[9]+2,txt:'$$$',c:'liq',at:E[7]+1,note:T('High ที่ต่ำลงเรื่อยๆ เป็นเส้นเทรนด์ มี Stop ฝั่ง Sell ($$$) สะสมอยู่เหนือเส้น','Low ที่สูงขึ้นเรื่อยๆ เป็นเส้นเทรนด์ มี Stop ฝั่ง Buy ($$$) สะสมอยู่ใต้เส้น')});
+  add({t:'tag',i:E[8],side:S('b'),txt:'แตะ OB',c:g.zc(),at:E[8],note:'ราคากลับมาแตะ OB ที่ยังไม่เคยถูกใช้'});
+  const b7=brk(7);add({t:'line',i0:E[7],i1:b7,p:lv(7),txt:'ChoCh',c:'choch',at:b7,note:T('ราคาปิดเหนือ Lower high ล่าสุด = ChoCh กิน $$$ เหนือเส้นเทรนด์ และขาย่อจบแล้ว','ราคาปิดใต้ Higher low ล่าสุด = ChoCh กิน $$$ ใต้เส้นเทรนด์ และขาเด้งจบแล้ว')});
+  const e=u>0?z.hi:z.lo,ie=g.touch(e,b7+1,u<0);
+  g.trade(ie,e,(u>0?z.lo:z.hi)-u*1.4,lv(3)+u*4,'ราคากลับมาที่ OB อีกรอบหลัง ChoCh = ENTRY ตั้ง SL เลย OB และ TP เลยจุดสุดของคลื่นเดิม');
+ }},
+{id:'liquidity',name:'Liquidity',bull:true,
+ path:[{v:34},{v:24},{v:58},{v:40},{v:50},{v:45},{v:V=>V[4]+.3},{v:V=>V[5]+.25},{v:49},{v:V=>V[1]+3,w:1},{v:V=>V[2]+6},{v:V=>V[2]+1},{v:V=>V[2]+14}],
+ ann(g){const{E,lv,brk,T,S,add,u,W}=g;
+  const b=lv(1),top=b+u*.2*Math.abs(W[2]-W[1]);
+  add({t:'box',i0:E[1]-1,lo:Math.min(b,top),hi:Math.max(b,top),txt:T('DEMAND','SUPPLY'),c:g.zc(),at:E[2],note:T('ฐานที่ราคาพุ่งออกไปแรง = โซน Demand มีแรงซื้อก้อนใหญ่รออยู่','ฐานที่ราคาทิ้งตัวออกไปแรง = โซน Supply มีแรงขายก้อนใหญ่รออยู่')});
+  const b2=brk(2),b3=brk(3);
+  add({t:'line',i0:E[2],i1:b2,p:lv(2),txt:T('External · Buy stops','External · Sell stops'),c:'liq',dash:1,at:E[3]+1,note:T('เหนือ Swing high มี Stop ของฝั่ง Sell และคนรอซื้อ breakout = External liquidity','ใต้ Swing low มี Stop ของฝั่ง Buy และคนรอขาย breakout = External liquidity')});
+  add({t:'line',i0:E[3],i1:b3,p:lv(3),txt:T('External · Sell stops','External · Buy stops'),c:'liq',dash:1,at:E[3]+1,note:T('ใต้ Swing low มี Stop ของฝั่ง Buy = External liquidity อีกฝั่ง','เหนือ Swing high มี Stop ของฝั่ง Sell = External liquidity อีกฝั่ง')});
+  add({t:'line',i0:E[4],i1:brk(6),p:lv(6),txt:'$$$',c:'liq',at:E[6]+1,note:T('High เท่ากันสองครั้งในกรอบ = Internal liquidity','Low เท่ากันสองครั้งในกรอบ = Internal liquidity')});
+  const b7=brk(7);add({t:'line',i0:E[5],i1:b7,p:lv(7),txt:'$$$',c:'liq',at:E[7]+1,note:T('Low เท่ากันในกรอบ คนมองเป็นแนวรับ แต่ใต้นั้นคือ Stop กองใหญ่','High เท่ากันในกรอบ คนมองเป็นแนวต้าน แต่เหนือนั้นคือ Stop กองใหญ่')});
+  add({t:'tag',i:b7,side:S('b'),txt:'กวาด $$$ ใน',c:'liq',at:b7,note:'ราคากวาด Internal liquidity ก่อน'});
+  add({t:'tag',i:b3,side:S('b'),txt:'กวาด External',c:'liq',at:b3,note:T('ทะลุ Swing low กิน External liquidity แล้วไหลลงโซน Demand','ทะลุ Swing high กิน External liquidity แล้ววิ่งขึ้นโซน Supply')});
+  add({t:'tag',i:E[9],side:S('b'),txt:T('Demand รับ','Supply กด'),c:g.zc(),at:E[9],note:T('ราคาโดนแรงซื้อในโซน Demand ทิ้งไส้ยาว','ราคาโดนแรงขายในโซน Supply ทิ้งไส้ยาว')});
+  const ie=g.cls(lv(3),E[9]+1,u>0);
+  g.trade(ie,ie>=0?g.C[ie].c:0,lv(9)-u*1.2,lv(2)+u*.6,'ราคาปิดกลับเข้ากรอบหลังกวาด = ENTRY เป้าหมายคือ liquidity อีกฝั่งของกรอบ');
+  add({t:'tag',i:b2,side:S('a'),txt:'BOS',c:'bos',at:b2,note:T('ปิดทะลุ Swing high = BOS พร้อมกิน External liquidity ฝั่งบน','ปิดทะลุ Swing low = BOS พร้อมกิน External liquidity ฝั่งล่าง')});
+ }},
+{id:'order-block',name:'Order Block',bull:true,
+ path:[{v:48},{v:58},{v:44},{v:V=>V[1]+10},{v:57},{v:65},{v:V=>V[4]+.3},{v:63},{v:V=>V[2]+.6,w:1},{v:V=>V[3]+4},{v:V=>V[3]-2.5},{v:V=>V[3]+13}],
+ ann(g){const{E,lv,brk,T,S,add,u}=g;
+  const b1=brk(1);add({t:'line',i0:E[1],i1:b1,p:lv(1),txt:'BOS',c:'bos',at:b1,note:'แรงส่งทะลุโครงสร้างเดิม = BOS แปลว่ามีเงินก้อนใหญ่เข้า'});
+  const z=g.ob(2);add({t:'box',i0:E[2],lo:z.lo,hi:z.hi,txt:'Order Block',c:g.zc(),mark:E[2],at:b1,note:T('OB = แท่งแดงแท่งสุดท้ายก่อนการพุ่งที่ทำ BOS (ใช้ช่วงไส้ล่างถึงราคาเปิด)','OB = แท่งเขียวแท่งสุดท้ายก่อนการทิ้งตัวที่ทำ BOS (ใช้ช่วงไส้บนถึงราคาเปิด)')});
+  const b6=brk(6);add({t:'line',i0:E[4],i1:b6,p:lv(6),txt:'$$$',c:'liq',at:E[6]+1,note:T('Low เท่ากันสองครั้ง = Stop ฝั่ง Buy กองอยู่ข้างใต้ ก่อนถึง OB','High เท่ากันสองครั้ง = Stop ฝั่ง Sell กองอยู่ข้างบน ก่อนถึง OB')});
+  add({t:'tag',i:b6,side:S('b'),txt:'กวาด $$$',c:'liq',at:b6,note:'ราคากวาด $$$ เป็นเชื้อเพลิง แล้ววิ่งต่อเข้า OB'});
+  const e=u>0?z.hi:z.lo,ie=g.touch(e,E[6]+1,u<0);
+  g.trade(ie,e,(u>0?z.lo:z.hi)-u*1.2,lv(3)+u*3,'ราคาแตะขอบ OB = ENTRY (Limit) วาง SL เลยอีกฝั่งของ OB');
+  const b3=brk(3,E[8]);add({t:'line',i0:E[3],i1:b3,p:lv(3),txt:'BOS',c:'bos',at:b3,note:'ทำ BOS รอบสอง ยืนยันว่า OB ทำงาน เทรนด์ไปต่อ'});
+ }},
+{id:'sweep',name:'Sweep Entry',bull:false,
+ path:[{v:60},{v:72},{v:52},{v:64},{v:V=>V[2]-8},{v:58},{v:50},{v:V=>V[1]-1.2,w:1},{v:58},{v:63},{v:V=>V[4]-9}],
+ ann(g){const{E,lv,brk,T,S,add,u}=g;
+  const b2=brk(2);add({t:'line',i0:E[2],i1:b2,p:lv(2),txt:'BOS',c:'bos',at:b2,note:T('ปิดใต้ Low เดิม = BOS เทรนด์ใหญ่เป็นขาลง','ปิดเหนือ High เดิม = BOS เทรนด์ใหญ่เป็นขาขึ้น')});
+  const z=g.ob(1);add({t:'box',i0:E[1],lo:z.lo,hi:z.hi,txt:'OB / FVG',c:g.zc(),mark:E[1],at:b2,note:T('แท่งเขียวสุดท้ายก่อนทิ้งตัว = OB/FVG โซนที่ฝั่งใหญ่ขายไว้','แท่งแดงสุดท้ายก่อนพุ่ง = OB/FVG โซนที่ฝั่งใหญ่ซื้อไว้')});
+  const tx=g.touch(lv(3),E[3]+1,u<0);
+  add({t:'line',i0:E[3],i1:tx,p:lv(3),txt:'x',c:'liq',dash:1,at:b2,note:T('High เดิม (x) มี Stop ของคน Sell รออยู่ข้างบน','Low เดิม (x) มี Stop ของคน Buy รออยู่ข้างล่าง')});
+  add({t:'tag',i:tx,side:S('a'),txt:'Sweep x',c:'liq',at:tx,note:T('ราคาทะลุ x ขึ้นไปนิดเดียว กิน Stop แล้วเข้าโซน OB/FVG','ราคาทะลุ x ลงไปนิดเดียว กิน Stop แล้วเข้าโซน OB/FVG')});
+  const ie=g.cls(lv(3),E[7]+1,u>0);
+  g.trade(ie,ie>=0?g.C[ie].c:0,lv(7)-u*1.2,lv(4)+u*3,T('แท่งปิดกลับใต้ x = ยืนยันว่าเป็นการกวาด ENTRY ฝั่ง Sell วาง SL เหนือไส้','แท่งปิดกลับเหนือ x = ยืนยันว่าเป็นการกวาด ENTRY ฝั่ง Buy วาง SL ใต้ไส้'));
+ }},
+{id:'po3',name:'Power of 3',bull:true,
+ path:[{v:51},{v:54.5,j:.5,n:3},{v:48,j:.5,n:3},{v:54,j:.5,n:3},{v:48.4,j:.5,n:3},{v:54.3,j:.5,n:3},{v:49.5,j:.5,n:3},{v:42.5,w:1,j:.8},{v:52},{v:63},{v:58.5},{v:73}],
+ ann(g){const{E,lv,T,S,add,u,N}=g;
+  const r=g.span(0,E[6]),h=r.hi-r.lo,mid=(r.hi+r.lo)/2,lvl=u>0?r.lo:r.hi;
+  add({t:'phase',i0:0,i1:E[6],txt:'Accumulation',c:'acc',at:E[4],note:'ช่วงสะสม: ราคาแกว่งในกรอบแคบ คนวาง Stop ไว้นอกกรอบทั้งสองฝั่ง'});
+  add({t:'box',i0:0,i1:E[6],lo:r.lo,hi:r.hi,txt:'กรอบสะสม',c:'acc',at:E[4]});
+  add({t:'line',i0:0,i1:N-1,p:mid,txt:'50%',c:'w',dash:1,at:E[4],note:'เส้น 50% ของกรอบ: ใต้เส้นคือโซนถูก เหนือเส้นคือโซนแพง'});
+  const mi=g.touch(lvl,E[6]+1,u<0),re=g.cls(lvl,E[7]+1,u>0);
+  add({t:'phase',i0:E[6]+1,i1:re,txt:'Manipulation',c:'man',at:mi,note:T('Manipulation: หลอกทะลุกรอบลงล่าง ให้คนขายตามและกวาด Stop ฝั่ง Buy','Manipulation: หลอกทะลุกรอบขึ้นบน ให้คนซื้อตามและกวาด Stop ฝั่ง Sell')});
+  add({t:'tag',i:E[7],side:S('b'),txt:T('หลอกลง','หลอกขึ้น'),c:'man',at:E[7]});
+  add({t:'phase',i0:re+1,i1:N-1,txt:'Distribution',c:'dis',at:re,note:'Distribution: ราคาปิดกลับเข้ากรอบ แล้ววิ่งทางจริง'});
+  g.trade(re,re>=0?g.C[re].c:0,lv(7)-u*1,(u>0?r.hi:r.lo)+u*2*h,'ปิดกลับเข้ากรอบ = ENTRY วาง SL เลยไส้หลอก เป้าราว 2 เท่าความสูงกรอบ');
+ }},
+{id:'trap',name:'Smart Money Trap',bull:false,
+ path:[{v:30},{v:46},{v:38},{v:58},{v:47},{v:68},{v:V=>V[4]-3,j:.6},{v:60},{v:52},{v:61},{v:V=>V[8]+.3},{v:V=>V[5]+5.5,w:1},{v:V=>V[8]-24}],
+ ann(g){const{E,lv,brk,T,S,add,u,W}=g;
+  const z1=W[5]-u*3,z2=W[5]-u*8;
+  add({t:'box',i0:0,lo:Math.min(z1,z2),hi:Math.max(z1,z2),txt:'OB (TF ใหญ่)',c:g.zc(),at:0,note:T('ด้านบนมีโซน OB จาก Time frame ใหญ่ที่ยังไม่ถูกใช้','ด้านล่างมีโซน OB จาก Time frame ใหญ่ที่ยังไม่ถูกใช้')});
+  const b1=brk(1),b3=brk(3);
+  add({t:'line',i0:E[1],i1:b1,p:lv(1),txt:'BOS',c:'bos',at:b1,note:T('ช่วงแรกเป็นขาขึ้นชัด ทำ BOS','ช่วงแรกเป็นขาลงชัด ทำ BOS')});
+  add({t:'line',i0:E[3],i1:b3,p:lv(3),txt:'BOS',c:'bos',at:b3});
+  const b4=brk(4,E[5]+1);add({t:'line',i0:E[4],i1:b4,p:lv(4),txt:'ChoCh',c:'choch',at:b4,note:T('ปิดใต้ Higher low ล่าสุด = ChoCh แรงซื้อเริ่มหมด','ปิดเหนือ Lower high ล่าสุด = ChoCh แรงขายเริ่มหมด')});
+  const tx=g.touch(lv(5),E[10]+1,u<0);
+  add({t:'line',i0:E[5],i1:tx,p:lv(5),txt:'x',c:'liq',dash:1,at:b4,note:T('High สูงสุด (x) ทุกคนรอให้ทะลุเพื่อซื้อ breakout','Low ต่ำสุด (x) ทุกคนรอให้ทะลุเพื่อขาย breakout')});
+  const r=g.span(E[6],E[10]);add({t:'box',i0:E[6],i1:E[10],lo:r.lo,hi:r.hi,txt:'กรอบรอ breakout',c:'acc',at:E[10]+1,note:'ราคาแกว่งเป็นกรอบ คนเริ่มเชื่อว่ากำลังสะสมเพื่อขึ้นต่อ'});
+  const b10=brk(10);add({t:'line',i0:E[8],i1:b10,p:lv(10),txt:'$$$',c:'liq',at:E[10]+1,note:T('Low เท่ากันในกรอบ = Stop ของคนซื้อกองอยู่ข้างใต้','High เท่ากันในกรอบ = Stop ของคนขายกองอยู่ข้างบน')});
+  const bo=g.cls(lv(5),E[10]+1,u<0);
+  add({t:'tag',i:bo,side:S('a'),txt:'Breakout หลอก',c:'sl',at:bo,note:T('ราคาทะลุ x เข้าโซน OB รายย่อยกดซื้อตาม แต่ไปต่อไม่ได้','ราคาทะลุ x เข้าโซน OB รายย่อยกดขายตาม แต่ไปต่อไม่ได้')});
+  const ie=g.cls(lv(5),E[11]+1,u>0);
+  g.trade(ie,ie>=0?g.C[ie].c:0,lv(11)-u*1.2,lv(10)+u*3,T('ปิดกลับใต้ x = กับดักทำงาน ENTRY ฝั่ง Sell วาง SL เหนือไส้','ปิดกลับเหนือ x = กับดักทำงาน ENTRY ฝั่ง Buy วาง SL ใต้ไส้'));
+  add({t:'tag',i:b10,side:S('b'),txt:'กวาด $$$',c:'liq',at:b10,note:T('ราคาทิ้งตัวแรงกวาด $$$ ใต้กรอบ คนที่ซื้อ breakout ติดดอย','ราคาพุ่งแรงกวาด $$$ เหนือกรอบ คนที่ขาย breakout ติดอยู่ผิดทาง')});
+ }}
+];
+
+const INFO={
+smc:{idea:'ตามรอยเงินก้อนใหญ่ ดูโครงสร้างราคา รอให้ราคากวาดเหยื่อล่อก่อน แล้วค่อยเข้าที่ Order Block',see:[['BOS','ราคาปิดทะลุจุดสุดเดิมตามทิศเทรนด์'],['IDM','ย่อตัวแรกหลัง BOS ที่ล่อให้คนเข้าเร็ว'],['OB','แท่งตรงข้ามแท่งสุดท้ายก่อนราคาพุ่ง'],['$$$','Stop ที่สะสมตามเส้นเทรนด์ของขาย่อ'],['ChoCh','โครงสร้างย่อยกลับทิศ ขาย่อจบ']],trade:'รอ ChoCh ก่อน แล้วตั้ง Limit ที่ OB, SL เลย OB, TP เลยจุดสุดของคลื่นก่อนหน้า',miss:'เข้าที่ IDM เร็วเกินไป มักโดนกวาด Stop ก่อนราคาจะไปจริง'},
+liquidity:{idea:'Liquidity คือจุดที่มีคำสั่งรอเยอะ เช่น Stop loss และ pending order ราคามักวิ่งจาก liquidity ฝั่งหนึ่งไปหาอีกฝั่ง',see:[['Internal','High/Low ที่เท่ากันภายในกรอบ'],['External','เหนือ Swing high และใต้ Swing low ของกรอบ'],['Demand','ฐานที่ราคาพุ่งออกไปแรง'],['BOS','ราคาปิดทะลุ Swing high กิน liquidity อีกฝั่ง']],trade:'หลังราคากวาด External เข้าโซน Demand แล้วปิดกลับเข้ากรอบ เข้า Buy, SL ใต้ไส้, TP ที่ liquidity อีกฝั่ง',miss:'มอง Equal lows เป็นแนวรับแข็ง ทั้งที่มันคือเหยื่อที่ราคาจะลงไปกิน'},
+'order-block':{idea:'Order Block คือร่องรอยการเข้าออเดอร์ก้อนใหญ่ ราคามักกลับมาทดสอบโซนนี้อีกครั้งก่อนไปต่อ',see:[['OB','แท่งตรงข้ามแท่งสุดท้ายก่อนการเคลื่อนไหวแรง'],['BOS','OB ใช้ได้เมื่อการพุ่งนั้นทำ BOS'],['$$$','Equal lows ระหว่างทาง เป็นเชื้อเพลิงให้ราคาลงมาถึง OB']],trade:'ตั้ง Limit ที่ขอบ OB, SL เลยอีกฝั่งของ OB, TP ที่จุดสุดเดิมหรือ liquidity ถัดไป',miss:'ใช้ OB ที่ไม่ได้ทำ BOS หรือถูกแตะมาหลายรอบแล้ว โซนพวกนี้มักอ่อนแรง'},
+sweep:{idea:'ราคาทะลุ High/Low สำคัญไปนิดเดียวเพื่อกิน Stop แล้วกลับตัวไปทางตรงข้าม',see:[['BOS','เทรนด์ใหญ่ชัดเจนก่อน'],['x','High เดิมที่มี Stop รออยู่'],['OB/FVG','โซนที่ราคาวิ่งเข้าไปตอนกวาด'],['Sweep','ทะลุแค่ไส้ ไม่ปิดยืน']],trade:'รอแท่งปิดกลับใต้ x เป็นการยืนยัน แล้วเข้า Sell, SL เหนือไส้, TP ใต้ Low ล่าสุด',miss:'เข้าก่อนจะกวาดจริง หรือราคาปิดยืนเหนือ x ได้หลายแท่ง แบบนั้นคือ breakout จริง ไม่ใช่ sweep'},
+po3:{idea:'Power of 3 (AMD) แบ่งการเคลื่อนไหวเป็นสามช่วง: สะสม หลอก และวิ่งทางจริง',see:[['Accumulation','ราคาแกว่งในกรอบแคบ'],['Manipulation','หลอกทะลุกรอบผิดทางเพื่อกวาด Stop'],['Distribution','ราคาวิ่งทางจริงพร้อมย่อเป็นช่วง'],['50%','ครึ่งกรอบ ใช้แบ่งโซนถูกกับโซนแพง']],trade:'เมื่อราคาปิดกลับเข้ากรอบหลังช่วงหลอก เข้าตามทางจริง, SL เลยไส้หลอก, TP ราว 2 เท่าของความสูงกรอบ',miss:'ไล่ตามแท่งที่ทะลุกรอบในช่วง Manipulation'},
+trap:{idea:'กับดักที่ทำให้ breakout ดูเหมือนจริง เพื่อให้รายย่อยเข้าผิดทาง แล้วราคากลับตัวแรง',see:[['ChoCh','เทรนด์เดิมเริ่มอ่อน'],['กรอบ','ราคาแกว่งให้คนรอ breakout'],['$$$','Stop ของคนซื้อกองอยู่ใต้กรอบ'],['x + OB','ทะลุ High เดิมเข้าโซน OB ของ TF ใหญ่ แล้วไปต่อไม่ได้']],trade:'เมื่อแท่งปิดกลับใต้ x เข้า Sell, SL เหนือไส้, TP ใต้ $$$',miss:'ซื้อทันทีที่เห็นทะลุ High โดยไม่ดูว่าเทรนด์เริ่มอ่อนและข้างบนมีโซน OB รออยู่'}
+};
+
+const st={i:0,seed:Date.now()%1e9,mir:false,ph:0,play:true,spd:7,g:null,base:2400,last:0,cap:''};
+const tabs=document.getElementById('tabs');
+tabs.innerHTML=SC.map((s,i)=>`<button role="tab" id="t-${s.id}" aria-selected="false">${s.name}</button>`).join('');
+SC.forEach((s,i)=>document.getElementById('t-'+s.id).onclick=()=>pick(i,true));
+
+function build(){
+  rng=mul(st.seed);
+  st.base=2300+RI(0,40)*10;
+  const sc=SC[st.i];st.g=gen(sc,st.mir);
+  const g=st.g;let lo=1e9,hi=-1e9;
+  g.C.forEach(c=>{lo=Math.min(lo,c.l);hi=Math.max(hi,c.h)});
+  g.A.forEach(a=>{for(const p of [a.lo,a.hi,a.tp,a.sl,a.p])if(p!=null&&isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p)}});
+  const pd=(hi-lo)*.06;g.y0=lo-pd;g.y1=hi+pd;
+  g.A.sort((a,b)=>a.at-b.at);
+  st.ph=0;st.last=-1;scr.max=g.N;
+  document.getElementById('bMr').textContent=(g.u>0?'สลับเป็นขาลง':'สลับเป็นขาขึ้น');
+  renderInfo();setCap('กราฟเริ่มเกิดทีละแท่ง สังเกตป้ายที่จะเด้งขึ้นมา');logN=-1;
+}
+function pick(i,user){
+  st.i=i;SC.forEach((s,j)=>document.getElementById('t-'+s.id).setAttribute('aria-selected',j==i));
+  if(user){try{history.replaceState(null,'','#'+SC[i].id)}catch(e){}}
+  document.getElementById('t-'+SC[i].id).scrollIntoView({block:'nearest',inline:'nearest'});
+  build();setPlay(true);
+}
+function renderInfo(){
+  const s=SC[st.i],f=INFO[s.id];
+  document.getElementById('info').innerHTML=`<h2>${s.name}</h2><p>${f.idea}</p><h3>ดูอะไรบนกราฟ</h3><ul>${f.see.map(x=>`<li><span class="kw">${x[0]}</span> ${x[1]}</li>`).join('')}</ul><h3>เข้า / SL / TP</h3><p>${f.trade}</p><h3>พลาดบ่อย</h3><p>${f.miss}</p>${st.mir?'<p class="mir">ตอนนี้กราฟแสดงแบบกลับทิศ หลักการเหมือนเดิม แค่สลับฝั่งซื้อกับขาย</p>':''}`;
+}
+const capEl=document.getElementById('cap'),capt=document.getElementById('capt'),logEl=document.getElementById('log'),scr=document.getElementById('scr'),hud=document.getElementById('hud');
+let logN=-1;
+function setCap(t){if(t==st.cap)return;st.cap=t;capt.textContent=t;capEl.classList.remove('pop');void capEl.offsetWidth;capEl.classList.add('pop')}
+function syncLog(){
+  const g=st.g,ev=g.A.filter(a=>a.note&&st.ph>=a.at+1);
+  if(ev.length==logN)return;logN=ev.length;
+  logEl.innerHTML=ev.length?ev.slice().reverse().map(a=>`<li><span>แท่ง ${a.at+1}</span><div></div></li>`).join(''):'<li class="empty">ยังไม่มีเหตุการณ์ ลองกดเล่น</li>';
+  ev.slice().reverse().forEach((a,k)=>{const d=logEl.children[k].querySelector('div');if(d)d.textContent=a.note});
+  if(ev.length)setCap(ev[ev.length-1].note);else setCap('กราฟเริ่มเกิดทีละแท่ง สังเกตป้ายที่จะเด้งขึ้นมา');
+}
+const bPl=document.getElementById('bPl');
+function setPlay(p){st.play=p;bPl.textContent=p?'❚❚ หยุด':'▶ เล่น';if(p&&st.ph>=st.g.N)st.ph=0}
+bPl.onclick=()=>setPlay(!st.play);
+document.getElementById('bRe').onclick=()=>{st.ph=0;logN=-1;setPlay(true)};
+document.getElementById('bSt').onclick=()=>{setPlay(false);st.ph=Math.min(st.g.N,Math.floor(st.ph)+1)};
+document.getElementById('bBk').onclick=()=>{setPlay(false);st.ph=Math.max(0,Math.ceil(st.ph)-1)};
+document.getElementById('bNw').onclick=()=>{st.seed=(st.seed*7919+12345)%1e9;build();setPlay(true)};
+document.getElementById('bMr').onclick=()=>{st.mir=!st.mir;build();setPlay(true)};
+document.getElementById('spd').oninput=e=>st.spd=+e.target.value;
+scr.oninput=()=>{setPlay(false);st.ph=+scr.value};
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.key==' '){e.preventDefault();setPlay(!st.play)}else if(e.key=='ArrowRight')document.getElementById('bSt').click();else if(e.key=='ArrowLeft')document.getElementById('bBk').click()});
+
+const FONT='"IBM Plex Sans Thai",system-ui,sans-serif';
+function pill(L,x,y,txt,col,al,opt={}){
+  ctx.font='600 12px '+FONT;const w=ctx.measureText(txt).width+14,h=20;
+  let px=opt.left?x:opt.right?x-w:x-w/2,py=y-h/2;
+  px=Math.max(2,Math.min(px,cv.clientWidth-62-w));
+  for(let t=0;t<6;t++){if(!L.some(r=>px<r.x+r.w&&px+w>r.x&&py<r.y+r.h&&py+h>r.y))break;py+=(opt.dir||-1)*(h+3)}
+  L.push({x:px,y:py,w,h});
+  const sc=al<1&&!RM?.7+.3*al:1;
+  ctx.save();ctx.globalAlpha=Math.min(1,al*1.4);ctx.translate(px+w/2,py+h/2);ctx.scale(sc,sc);
+  ctx.fillStyle=opt.solid?col:'#0b0e13';ctx.strokeStyle=col;ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.roundRect?ctx.roundRect(-w/2,-h/2,w,h,10):ctx.rect(-w/2,-h/2,w,h);ctx.fill();ctx.stroke();
+  ctx.fillStyle=opt.solid?'#0b0e13':col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,0,1);
+  ctx.restore();
+}
+function draw(now){
+  const g=st.g,dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!=Math.round(W*dpr)||cv.height!=Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const Lp=8,Rp=62,Tp=34,Bp=14,cw=(W-Lp-Rp)/g.N;
+  const X=i=>Lp+(i+.5)*cw,Y=v=>Tp+(1-(v-g.y0)/(g.y1-g.y0))*(H-Tp-Bp);
+  const P=v=>(st.base+v*1.6).toFixed(1);
+  ctx.font='12px '+FONT;ctx.textBaseline='middle';ctx.textAlign='left';
+  for(let k=0;k<=5;k++){const v=g.y0+(g.y1-g.y0)*k/5,y=Y(v);ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Lp,y);ctx.lineTo(W-Rp,y);ctx.stroke();ctx.fillStyle='#5f6b78';ctx.fillText(P(v),W-Rp+6,y)}
+  const ph=st.ph,k0=Math.floor(ph),fr=ph-k0,lastFull=k0-1;
+  const vis=a=>ph>=a.at+1;
+  for(const a of g.A){if(vis(a)){if(a.t0==null)a.t0=now}else a.t0=null}
+  const al=a=>RM?1:Math.min(1,(now-a.t0)/280);
+  const endX=(i1)=>X(Math.min(i1==null||i1<0?g.N-1:i1,Math.max(lastFull,0)));
+  const L=[];
+  // phases
+  for(const a of g.A)if(a.t=='phase'&&vis(a)){const x0=X(a.i0)-cw/2,x1=endX(a.i1)+cw/2;ctx.globalAlpha=al(a);ctx.fillStyle=COL[a.c];ctx.globalAlpha*=.07;ctx.fillRect(x0,Tp-4,x1-x0,H-Tp-Bp+4);ctx.globalAlpha=1;pill(L,x0+4,14,a.txt,COL[a.c],al(a),{left:1,dir:1})}
+  // boxes
+  for(const a of g.A)if(a.t=='box'&&vis(a)){const x0=X(a.i0)-cw/2,x1=endX(a.i1)+cw/2,y0=Y(a.hi),y1=Y(a.lo),c=COL[a.c];ctx.globalAlpha=al(a);ctx.fillStyle=c;ctx.globalAlpha*=.16;ctx.fillRect(x0,y0,x1-x0,y1-y0);ctx.globalAlpha=al(a)*.8;ctx.strokeStyle=c;ctx.lineWidth=1;ctx.strokeRect(x0+.5,y0+.5,x1-x0-1,y1-y0-1);ctx.globalAlpha=1;pill(L,x0+4,(y0+y1)/2,a.txt,c,al(a),{left:1})}
+  // candles
+  const bw=Math.max(1.5,cw*.62);
+  for(let i=0;i<g.N&&i<=k0;i++){
+    let c=g.C[i];
+    if(i==k0){if(fr<=0||i>=g.N)break;const cc=c.o+(c.c-c.o)*fr;c={o:c.o,c:cc,h:Math.max(c.o,cc)+(c.h-Math.max(c.o,c.c))*fr,l:Math.min(c.o,cc)-(Math.min(c.o,c.c)-c.l)*fr}}
+    const up=c.c>=c.o,col=up?'#2bd4a4':'#ff5d6c',x=X(i);
+    ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(x)+.5,Y(c.h));ctx.lineTo(Math.round(x)+.5,Y(c.l));ctx.stroke();
+    const y0=Y(Math.max(c.o,c.c)),y1=Y(Math.min(c.o,c.c));ctx.fillRect(x-bw/2,y0,bw,Math.max(1,y1-y0));
+  }
+  // OB candle highlight
+  for(const a of g.A)if(a.mark!=null&&vis(a)){const c=g.C[a.mark],x=X(a.mark);ctx.globalAlpha=al(a);ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.strokeRect(x-bw/2-3,Y(c.h)-3,bw+6,Y(c.l)-Y(c.h)+6);ctx.globalAlpha=1}
+  // lines
+  for(const a of g.A)if(a.t=='line'&&vis(a)){const x0=X(a.i0),x1=Math.max(x0+cw,endX(a.i1)),y=Y(a.p),c=COL[a.c];ctx.globalAlpha=al(a);ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash(a.dash?[5,4]:[]);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+(x1-x0)*(RM?1:al(a)),y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;pill(L,(x0+x1)/2,y,a.txt,c,al(a))}
+  // trend
+  for(const a of g.A)if(a.t=='trend'&&vis(a)){const[p0]=a.pts,p1=a.pts[a.pts.length-1],sl=(p1[1]-p0[1])/(p1[0]-p0[0]),to=Math.min(a.to,Math.max(lastFull,p1[0])),c=COL[a.c];ctx.globalAlpha=al(a);ctx.strokeStyle=c;ctx.lineWidth=1.4;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(X(p0[0]),Y(p0[1]));ctx.lineTo(X(to),Y(p0[1]+sl*(to-p0[0])));ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;pill(L,X(to),Y(p0[1]+sl*(to-p0[0]))-14*g.u,a.txt,c,al(a),{right:1})}
+  // trades
+  for(const a of g.A)if(a.t=='trade'&&vis(a)){
+    const x0=X(a.i)-cw/2,x1=X(Math.min(a.end>=0?a.end:g.N-1,Math.max(lastFull,a.i)))+cw/2,ye=Y(a.e),yt=Y(a.tp),ys=Y(a.sl),A=al(a);
+    ctx.globalAlpha=A*.16;ctx.fillStyle='#2bd4a4';ctx.fillRect(x0,Math.min(ye,yt),x1-x0,Math.abs(yt-ye));
+    ctx.fillStyle='#ff5d6c';ctx.fillRect(x0,Math.min(ye,ys),x1-x0,Math.abs(ys-ye));
+    ctx.globalAlpha=A;ctx.lineWidth=1.4;
+    [[ye,'#f2c14e'],[yt,'#2bd4a4'],[ys,'#ff5d6c']].forEach(([y,c])=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke()});
+    ctx.globalAlpha=1;
+    pill(L,x0-4,ye,'ENTRY','#f2c14e',A,{right:1,solid:1});
+    pill(L,x1+4,yt,'TP '+P(a.tp),'#2bd4a4',A,{left:1});
+    pill(L,x1+4,ys,'SL','#ff5d6c',A,{left:1});
+  }
+  // tags
+  for(const a of g.A)if(a.t=='tag'&&vis(a)&&a.i>=0){
+    const c=g.C[a.i],x=X(a.i),above=a.side=='a',y=above?Y(c.h)-8:Y(c.l)+8,col=COL[a.c]||'#e9edf2',A=al(a);
+    ctx.globalAlpha=A;ctx.fillStyle=col;ctx.beginPath();if(above){ctx.moveTo(x,y);ctx.lineTo(x-5,y-7);ctx.lineTo(x+5,y-7)}else{ctx.moveTo(x,y);ctx.lineTo(x-5,y+7);ctx.lineTo(x+5,y+7)}ctx.fill();ctx.globalAlpha=1;
+    pill(L,x,above?y-20:y+20,a.txt,col,A,{dir:above?-1:1});
+  }
+  hud.innerHTML='';const s1=document.createElement('b');s1.textContent=SC[st.i].name;hud.append(s1,` · แท่ง ${Math.min(g.N,k0)}/${g.N}`+(g.u>0?' · ขาขึ้น':' · ขาลง'));
+}
+let tPrev=performance.now();
+function loop(now){
+  const dt=Math.min(.1,(now-tPrev)/1000);tPrev=now;
+  if(st.play){st.ph+=dt*st.spd;if(st.ph>=st.g.N){st.ph=st.g.N;setPlay(false);st.ph=st.g.N;bPl.textContent='▶ เล่นอีกครั้ง'}}
+  if(document.activeElement!==scr)scr.value=Math.floor(st.ph);
+  draw(now);syncLog();
+  requestAnimationFrame(loop);
+}
+const h=location.hash.slice(1),hi=SC.findIndex(s=>s.id==h);
+pick(hi>=0?hi:0,false);
+addEventListener('hashchange',()=>{const j=SC.findIndex(s=>s.id==location.hash.slice(1));if(j>=0&&j!=st.i)pick(j,false)});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
